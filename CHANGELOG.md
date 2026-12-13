@@ -9,3 +9,4 @@
 - Cocokkan bisnis kini menyertakan konsumen besar sebagai calon pembeli.
 - Tampilan HP diperbaiki: tab sticky, kontrol peta bisa digeser, tema terang/gelap.
 - Deploy otomatis ke GitHub Pages via GitHub Actions; versi build tampil di tab Atur.
+- Pindai progresif: hasil tampil per sumber (penduduk instan, OSM/Mapbox menyusul); Overpass dengan 4 server cadangan, batas waktu 40 detik, dan cache 24 jam.

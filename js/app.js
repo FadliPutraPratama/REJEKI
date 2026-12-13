@@ -110,16 +110,26 @@ function renderWhere(){
 }
 
 /* ---------- Overpass ---------- */
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+let opBest=LS.get('opBest',0);
+async function qhash(q){const b=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(q));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function overpass(q){
-  let last;
-  for(const u of OVERPASS){
-    try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),95000);
+  // cache 24 jam per kueri (Cache Storage), agar pindai ulang titik yang sama instan dan hemat server publik
+  let cache=null,key=null;
+  try{if(window.caches&&crypto.subtle){cache=await caches.open('rejeki-osm');key='https://rejeki.cache/osm/'+await qhash(q);const hit=await cache.match(key);if(hit&&Date.now()-(+hit.headers.get('x-at')||0)<864e5)return await hit.json()}}catch(e){}
+  let last; const order=[...OVERPASS.slice(opBest),...OVERPASS.slice(0,opBest)];
+  for(const u of order){
+    try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),40000);
       const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
-      clearTimeout(t); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json();
+      clearTimeout(t); if(!r.ok) throw new Error('HTTP '+r.status);
+      const txt=await r.text(); if(txt[0]!=='{') throw new Error('bukan JSON'); const j=JSON.parse(txt);
+      if(j.remark&&/runtime error|timed out|out of memory/i.test(j.remark)&&!(j.elements||[]).length) throw new Error(j.remark);
+      const bi=OVERPASS.indexOf(u); if(bi!==opBest){opBest=bi;LS.set('opBest',bi)}
+      try{if(cache)await cache.put(key,new Response(txt,{headers:{'content-type':'application/json','x-at':String(Date.now())}}))}catch(e){}
+      return j;
     }catch(e){last=e}
   }
-  throw last;
+  throw last||new Error('Overpass gagal');
 }
 const around=(lat,lng,km)=>`(around:${Math.round(km*1000)},${lat.toFixed(5)},${lng.toFixed(5)})`;
 function qMain(lat,lng,km){const a=around(lat,lng,km);return `[out:json][timeout:90];
@@ -308,8 +318,12 @@ async function scan(){
       useMB?mbText(lat,lng,R):Promise.resolve(null),
       CFG.usePop?popSum(lat,lng,R):Promise.resolve(null),
     ];
-    const [osm,mb,dem,mbt,pop]=await Promise.allSettled(jobs);
-    if(tok!==scanTok) return;
+    [CFG.useOSM,useMB,CFG.useOSM,useMB,CFG.usePop].forEach((a,i)=>jobs[i].active=!!a);
+    const NAMES=['osm','mb','dem','mbt','pop'], LBL={osm:'OSM pasar & industri',mb:'Mapbox',dem:'OSM konsumen',mbt:'Mapbox SPPG/katering',pop:'penduduk'};
+    const RS={}; let first=true;
+    const build=final=>{
+    const osm=RS.osm||{}, mb=RS.mb||{}, dem=RS.dem||{}, mbt=RS.mbt||{}, pop=RS.pop||{};
+    warn.length=0;
     if(CFG.useOSM&&osm.status==='rejected') warn.push('OpenStreetMap (pasar) tidak merespons');
     if(CFG.useOSM&&dem.status==='rejected') warn.push('OpenStreetMap (konsumen) tidak merespons');
     if(useMB&&mb.status==='rejected') warn.push('Mapbox: '+(mb.reason?.message||'gagal'));
@@ -382,10 +396,14 @@ async function scan(){
     S.cons.forEach(c=>{c.comm=Object.fromEntries((CT[c.ct].c||[]).map(id=>[id,1]))});
     S.markets.sort((a,b)=>a.d-b.d); S.offs.sort((a,b)=>a.d-b.d); S.cons.sort((a,b)=>(CT[b.ct].w-CT[a.ct].w)||a.d-b.d);
     S.pop=pop.value||null;
-    S.scanned=true; S.f={kind:'',band:0,type:'',comm:'',q:'',sort:'d',ot:'',orole:'',ct:''}; $('#fq').value=''; $('#sort').value='d';
-    renderAll(); prog(90);
+    S.scanned=true; if(first){S.f={kind:'',band:0,type:'',comm:'',q:'',sort:'d',ot:'',orole:'',ct:''}; $('#fq').value=''; $('#sort').value='d'; first=false}
+    renderAll();
     const nP=S.markets.filter(m=>m.kind==='pasar').length;
-    status(`${nP} pasar, ${S.markets.length-nP} pedagang/grosir, ${S.offs.length} offtaker & mitra, ${S.cons.length} konsumen besar${S.pop?', ±'+fmtBig(S.pop.total)+' penduduk':''}.${warn.length?' Peringatan: '+warn.join('; ')+'.':''}`, warn.length>0&&!S.markets.length);
+    const wait=NAMES.filter((n,i)=>!RS[n]&&jobs[i].active).map(n=>LBL[n]);
+    status(`${nP} pasar, ${S.markets.length-nP} pedagang/grosir, ${S.offs.length} offtaker & mitra, ${S.cons.length} konsumen besar${S.pop?', ±'+fmtBig(S.pop.total)+' penduduk':''}.${wait.length?' Masih memuat: '+wait.join(', ')+'…':''}${final&&warn.length?' Peringatan: '+warn.join('; ')+'.':''}`, final&&warn.length>0&&!S.markets.length);
+    };
+    await new Promise(res=>{let left=jobs.length;jobs.forEach((p,i)=>p.then(v=>{RS[NAMES[i]]={status:'fulfilled',value:v}},e=>{RS[NAMES[i]]={status:'rejected',reason:e}}).finally(()=>{left--;if(tok!==scanTok){if(!left)res();return}prog(100-left*15);build(!left);if(!left)res()}))});
+    if(tok!==scanTok) return;
     history.replaceState(null,'',`#${lat.toFixed(5)},${lng.toFixed(5)},${S.mode==='time'?'t'+S.minutes:S.radius}`);
     LS.set('last',{lat,lng,r:S.radius,name:S.label});
     if(CFG.mbToken) travelTimes(tok);
