@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>REJEKI — Radar Peluang Pasar, Offtaker & Konsumen</title>
+<meta name="description" content="REJEKI: observasi potensi pasar fisik, offtaker, dan pasar konsumen di sekitar titik mana pun di Indonesia. Pasar per radius atau waktu tempuh, komoditas, pembeli besar, estimasi penduduk dan ukuran pasar, rute kunjungan, survei harga, dan analisis AI.">
+<meta name="theme-color" content="#0b5d63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="REJEKI">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css">
+<link rel="stylesheet" href="css/rejeki.css?v=__BUILD__">
+</head>
+<body>
+
+<header>
+  <a class="brand" href="./" aria-label="REJEKI beranda">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0b5d63"/><path d="M32 12c-8.3 0-15 6.5-15 14.6C17 37.5 32 52 32 52s15-14.5 15-25.4C47 18.5 40.3 12 32 12z" fill="#fff"/><circle cx="32" cy="26.5" r="7.5" fill="#d9a52b"/></svg>
+    <span><b>REJEKI</b><small>Radar peluang: pasar fisik · offtaker · pasar konsumen</small></span>
+  </a>
+  <div class="bar">
+    <form id="sf" class="bar" autocomplete="off">
+      <input id="q" class="inp" type="search" placeholder="Cari kota, kecamatan, alamat, atau koordinat" aria-label="Cari lokasi" enterkeyhint="search">
+      <button class="btn" type="submit">Cari</button>
+    </form>
+    <button id="loc" class="btn pri" type="button">Lokasi saya</button>
+    <select id="jump" class="inp" aria-label="Lompat ke kota">
+      <option value="">Lompat ke…</option>
+      <optgroup label="Kalimantan">
+        <option value="-1.853,109.975">Ketapang (Kalbar)</option>
+        <option value="-2.680,111.625">Pangkalan Bun (Kobar)</option>
+        <option value="-2.740,111.720">Kumai (Kobar)</option>
+        <option value="-2.535,112.950">Sampit (Kotim)</option>
+      </optgroup>
+      <optgroup label="Jawa">
+        <option value="-6.200,106.817">Jakarta</option><option value="-6.120,106.150">Serang</option>
+        <option value="-6.595,106.800">Bogor</option><option value="-6.917,107.619">Bandung</option>
+        <option value="-6.732,108.552">Cirebon</option><option value="-7.327,108.220">Tasikmalaya</option>
+        <option value="-6.872,109.040">Brebes</option><option value="-7.424,109.230">Purwokerto</option>
+        <option value="-6.967,110.417">Semarang</option><option value="-7.566,110.817">Surakarta</option>
+        <option value="-7.797,110.370">Yogyakarta</option><option value="-7.630,111.523">Madiun</option>
+        <option value="-7.817,112.000">Kediri</option><option value="-7.983,112.621">Malang</option>
+        <option value="-7.257,112.752">Surabaya</option><option value="-8.172,113.700">Jember</option>
+        <option value="-8.219,114.369">Banyuwangi</option>
+      </optgroup>
+    </select>
+  </div>
+</header>
+
+<main>
+  <section id="mapwrap" aria-label="Peta">
+    <div id="map"></div><div id="prog"></div>
+    <div class="mapbar">
+      <div class="seg" role="group" aria-label="Mode jangkauan" id="modeseg">
+        <button type="button" data-mode="radius" aria-pressed="true">Jarak</button>
+        <button type="button" data-mode="time" aria-pressed="false">Waktu tempuh</button>
+      </div>
+      <div class="seg" role="group" aria-label="Radius" id="radseg">
+        <button type="button" data-r="5">5 km</button><button type="button" data-r="10">10</button>
+        <button type="button" data-r="15" aria-pressed="true">15</button><button type="button" data-r="25">25</button><button type="button" data-r="50">50</button>
+      </div>
+      <div class="seg" role="group" aria-label="Waktu tempuh" id="timeseg" hidden>
+        <button type="button" data-m="15">15 mnt</button><button type="button" data-m="30" aria-pressed="true">30</button>
+        <button type="button" data-m="45">45</button><button type="button" data-m="60">60</button>
+      </div>
+      <select id="prof" aria-label="Moda" hidden><option value="driving">Mobil/motor</option><option value="cycling">Sepeda</option><option value="walking">Jalan kaki</option></select>
+      <button id="scan" class="btn pri" type="button">Pindai area</button>
+    </div>
+    <div id="status" role="status" aria-live="polite">Pilih titik: tekan "Lokasi saya", cari kota, atau ketuk peta.</div>
+    <div class="legend" aria-label="Legenda">
+      <span><i class="lg" style="background:#0b5d63"></i>Pasar fisik</span>
+      <span><i class="lg" style="background:#11806a"></i>Pedagang & grosir</span>
+      <span><i class="lg d" style="background:#b4441f"></i>Offtaker / pabrik / gudang</span>
+      <span><i class="lg d" style="background:#a8740c"></i>Pemasok / saprotan / kebun</span>
+      <span><i class="lg s" style="background:#2f5fb3"></i>Konsumen besar (SPPG, hotel, RS…)</span>
+    </div>
+  </section>
+
+  <section id="panel" aria-label="Hasil observasi">
+    <div class="kpis">
+      <button class="kpi" type="button" data-goto="ring"><b id="k0" class="gold">–</b><span>skor REJEKI</span></button>
+      <button class="kpi" type="button" data-goto="pasar"><b id="k1">0</b><span>pasar & pedagang</span></button>
+      <button class="kpi" type="button" data-goto="off"><b id="k3">0</b><span>offtaker & mitra</span></button>
+      <button class="kpi" type="button" data-goto="kon"><b id="k4">–</b><span>penduduk dijangkau</span></button>
+    </div>
+    <div class="where" id="where"><span>Titik belum dipilih</span></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-t="ring">Ringkasan</button>
+      <button role="tab" aria-selected="false" data-t="pasar">Pasar</button>
+      <button role="tab" aria-selected="false" data-t="off">Offtaker</button>
+      <button role="tab" aria-selected="false" data-t="kon">Konsumen</button>
+      <button role="tab" aria-selected="false" data-t="biz">Cocokkan bisnis</button>
+      <button role="tab" aria-selected="false" data-t="lap">Lapangan<span class="cnt" id="rcnt">0</span></button>
+      <button role="tab" aria-selected="false" data-t="wil">Wilayah</button>
+      <button role="tab" aria-selected="false" data-t="set">Atur</button>
+    </div>
+
+    <!-- RINGKASAN -->
+    <div class="pane" id="p-ring" role="tabpanel">
+      <div id="ringkas">
+        <h2 class="sec">Selamat datang di REJEKI</h2>
+        <p>Pilih satu titik, lalu REJEKI memindai tiga sisi pasar di sekitarnya:</p>
+        <div class="lens">
+          <div class="box l1" style="margin:0"><h3>1 · Pasar fisik</h3><p class="note">Pasar tradisional, pasar induk, grosir, pedagang, dan komoditas yang diperdagangkan.</p></div>
+          <div class="box l2" style="margin:0"><h3>2 · Offtaker</h3><p class="note">Pabrik, pengolah, gudang, TPI, RPH, koperasi: pembeli dalam volume besar dan mitra pemasok.</p></div>
+          <div class="box l3" style="margin:0"><h3>3 · Konsumen</h3><p class="note">Penduduk dalam jangkauan, ukuran pasar per komoditas, dan pembeli akhir besar (SPPG, katering, hotel, RS, pesantren).</p></div>
+        </div>
+        <p class="note">Mulai: tekan <b>Lokasi saya</b>, cari kota, pilih dari "Lompat ke…", atau ketuk peta.</p>
+      </div>
+      <div class="box" id="aibox" style="margin-top:16px">
+        <h3>Analisis AI (Claude)</h3>
+        <p class="note">Mengirim ringkasan pindaian (tiga lensa), profil usaha, dan survei Anda ke Claude untuk rekomendasi tertulis. Butuh kunci API Anthropic di tab Atur.</p>
+        <label class="fl" for="aiq">Pertanyaan tambahan (opsional)</label>
+        <textarea id="aiq" class="inp w100" rows="2" placeholder="Mis. modal saya Rp 300 juta, usaha apa yang paling cocok di sini?"></textarea>
+        <div class="bar" style="margin-top:8px"><button id="aibtn" class="btn pri" type="button">Analisis dengan AI</button><button id="print" class="btn" type="button">Cetak / simpan PDF</button></div>
+        <div id="aiout" class="ai"></div>
+      </div>
+    </div>
+
+    <!-- PASAR -->
+    <div class="pane" id="p-pasar" role="tabpanel" hidden>
+      <details class="fold" id="komfold" open>
+        <summary>Komoditas yang diperdagangkan</summary>
+        <p class="note">Batang gelap = terdeteksi dari nama, tag, kategori, atau ulasan Google. Batang pucat = perkiraan dari jenis pasar. Ketuk untuk menyaring daftar.</p>
+        <div id="komrows"></div>
+        <h3 style="font:600 14px Inter;margin:12px 0 6px">Komoditas unggulan wilayah (sisi pasokan)</h3>
+        <div id="komreg" class="chips"></div>
+      </details>
+      <div class="filters" id="kindf" style="margin-top:10px"></div>
+      <div class="filters" id="ringf"></div>
+      <div class="filters" id="typef"></div>
+      <div class="bar" style="margin-bottom:8px"><input id="fq" class="inp" style="flex:1;height:38px" type="search" placeholder="Saring nama…" aria-label="Saring nama pasar"><select id="sort" class="inp" style="height:38px" aria-label="Urutkan"><option value="d">Terdekat</option><option value="tt">Waktu tempuh</option><option value="c">Komoditas terbanyak</option><option value="r">Rating Google</option></select></div>
+      <div id="list"><p class="empty">Belum ada pindaian.</p></div>
+      <h2 class="sec">Harga</h2>
+      <div id="komprice"></div>
+    </div>
+
+    <!-- OFFTAKER -->
+    <div class="pane" id="p-off" role="tabpanel" hidden>
+      <p class="note">Calon <b>pembeli volume besar</b> (pabrik, pengolah, TPI, RPH, gudang, koperasi, pelabuhan) dan <b>mitra pemasok</b> (kebun, peternakan, saprotan). Sumber: OpenStreetMap dan Mapbox.</p>
+      <div class="filters" id="offrole"></div>
+      <div class="filters" id="offf"></div>
+      <div id="offlist"><p class="empty">Belum ada pindaian.</p></div>
+    </div>
+
+    <!-- KONSUMEN -->
+    <div class="pane" id="p-kon" role="tabpanel" hidden>
+      <div id="konout"><p class="empty">Pindai area untuk melihat penduduk dalam jangkauan, ukuran pasar konsumen per komoditas, dan pembeli akhir besar.</p></div>
+    </div>
+
+    <!-- COCOKKAN -->
+    <div class="pane" id="p-biz" role="tabpanel" hidden>
+      <div class="box">
+        <h3>Profil usaha Anda</h3>
+        <div class="grid2">
+          <div><label class="fl" for="brole">Saya ingin…</label>
+            <select id="brole" class="inp w100"><option value="jual">Menjual komoditas (cari pembeli/offtaker)</option><option value="beli">Membeli / mencari pasokan</option><option value="buka">Membuka usaha di area ini</option></select></div>
+          <div><label class="fl" for="bcomm">Komoditas</label><select id="bcomm" class="inp w100"></select></div>
+        </div>
+        <label class="fl" for="bkw">Kata kunci produk (opsional)</label>
+        <input id="bkw" class="inp w100" placeholder="mis. cabai rawit, telur, TBS, ikan patin">
+        <label class="note" style="display:block;margin-top:8px"><input type="checkbox" id="bcons" checked> Sertakan konsumen besar (SPPG, katering, hotel, RS, pesantren, restoran) sebagai calon pembeli</label>
+        <div class="bar" style="margin-top:10px"><button id="bgo" class="btn pri" type="button">Cari prospek</button><button id="broute" class="btn" type="button">10 teratas ke rute</button></div>
+      </div>
+      <div id="bizout"><p class="empty">Isi profil lalu tekan "Cari prospek" setelah memindai area.</p></div>
+    </div>
+
+    <!-- LAPANGAN -->
+    <div class="pane" id="p-lap" role="tabpanel" hidden>
+      <h2 class="sec">Rute kunjungan</h2>
+      <p class="note">Tambahkan tempat lewat tombol "+ Rute" di kartu mana pun (maks. 11 titik). Rute dioptimalkan dari titik pusat Anda.</p>
+      <div id="stops"></div>
+      <div class="bar" style="margin-top:10px"><label class="note"><input type="checkbox" id="rt" checked> Kembali ke titik awal</label></div>
+      <div class="bar" style="margin-top:8px"><button id="ropt" class="btn pri" type="button">Optimalkan rute</button><button id="rclr" class="btn" type="button">Kosongkan</button></div>
+      <div id="rout" style="margin-top:12px"></div>
+
+      <h2 class="sec">Survei harga<span class="cnt" id="scnt" style="font:12px Inter;margin-left:6px">0</span></h2>
+      <p class="note">Catat harga dan ketersediaan saat mengunjungi pasar. Tersimpan di perangkat ini; ekspor untuk dibagikan atau dicadangkan.</p>
+      <div class="bar" style="margin:8px 0"><button id="snew" class="btn pri" type="button">Catatan baru di titik ini</button><button id="scsv" class="btn" type="button">Unduh CSV</button><button id="sjson" class="btn" type="button">Cadangkan JSON</button><label class="btn" style="display:inline-flex;align-items:center">Impor JSON<input id="simp" type="file" accept=".json,application/json" hidden></label></div>
+      <h3 style="font:600 15px Inter;margin:14px 0 6px">Perbandingan harga</h3>
+      <div id="sstats"></div>
+      <h3 style="font:600 15px Inter;margin:14px 0 6px">Semua catatan</h3>
+      <div id="slist"></div>
+    </div>
+
+    <!-- WILAYAH -->
+    <div class="pane" id="p-wil" role="tabpanel" hidden>
+      <p class="note">Ringkasan indikatif dari dokumen pemda, BPS, dan pengetahuan umum. Wilayah yang sedang diamati diberi tanda.</p>
+      <div id="reglist"></div>
+    </div>
+
+    <!-- ATUR -->
+    <div class="pane" id="p-set" role="tabpanel" hidden>
+      <div class="box">
+        <h3>Lokasi tersimpan &amp; perbandingan</h3>
+        <div class="bar"><input id="svname" class="inp" style="flex:1" placeholder="Nama, mis. Calon gudang Sampit"><button id="svbtn" class="btn" type="button">Simpan titik ini</button></div>
+        <div id="svlist" class="scroll" style="margin-top:8px"></div>
+      </div>
+      <div class="box">
+        <h3>Ekspor hasil pindaian</h3>
+        <div class="bar"><button id="csv" class="btn" type="button">Unduh CSV</button><button id="copy" class="btn" type="button">Salin ringkasan</button><button id="share" class="btn" type="button">Salin tautan titik ini</button></div>
+      </div>
+      <div class="box">
+        <h3>Sumber data</h3>
+        <label class="note"><input type="checkbox" id="cosm"> OpenStreetMap (Overpass): pasar, industri, konsumen besar — gratis</label><br>
+        <label class="note"><input type="checkbox" id="cmb"> Mapbox Search: pasar, pedagang, grosir, pabrik, gudang, kebun, SPPG, katering, dengan telepon &amp; jam buka</label><br>
+        <label class="note"><input type="checkbox" id="cpop"> Estimasi penduduk (WorldPop 2025, 1 km) — gratis, data dalam situs</label>
+        <label class="fl" for="cdepth">Kedalaman pindai Mapbox</label>
+        <select id="cdepth" class="inp w100"><option value="hemat">Hemat (sedikit permintaan API)</option><option value="standar">Standar</option><option value="detail">Detail (banyak permintaan API)</option></select>
+        <p class="note" id="mbinfo"></p>
+        <label class="fl" for="cmbt">Token publik Mapbox</label>
+        <input id="cmbt" class="inp w100" placeholder="pk.…">
+        <p class="note">Token bawaan dipasang saat deploy (secret MAPBOX_TOKEN di GitHub). Batasi token dengan URL restriction ke domain situs ini di account.mapbox.com/access-tokens.</p>
+      </div>
+      <div class="box">
+        <h3>Google Maps (opsional)</h3>
+        <p class="note">Aktifkan Maps JavaScript API + Places API (New). Menambah tombol "Baca ulasan Google" di tiap pasar dan pindai pasar dari Google.</p>
+        <div class="bar"><input id="gkey" class="inp" style="flex:1" type="password" placeholder="AIza…"><button id="gscan" class="btn" type="button">Pindai pasar dari Google</button></div>
+        <p class="note" id="gstat"></p>
+      </div>
+      <div class="box">
+        <h3>Claude AI (opsional)</h3>
+        <p class="note">Kunci API dari console.anthropic.com. Disimpan hanya di browser ini dan dikirim langsung ke Anthropic. Jangan pakai di perangkat bersama.</p>
+        <div class="bar"><input id="akey" class="inp" style="flex:1" type="password" placeholder="sk-ant-…"><select id="amodel" class="inp"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-opus-5-5">Claude Opus 5.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5</option></select></div>
+      </div>
+      <div class="box">
+        <h3>Tampilan</h3>
+        <label class="note"><input type="checkbox" id="ccl"> Kelompokkan penanda (cluster)</label><br>
+        <label class="note"><input type="checkbox" id="cheat"> Peta panas kepadatan pasar</label><br>
+        <label class="note"><input type="checkbox" id="ccons"> Tampilkan konsumen besar di peta</label>
+        <label class="fl" for="ctheme">Tema</label>
+        <select id="ctheme" class="inp w100"><option value="">Ikuti perangkat</option><option value="light">Terang</option><option value="dark">Gelap</option></select>
+      </div>
+      <div class="box">
+        <h3>Cadangan semua data</h3>
+        <p class="note">Lokasi tersimpan, survei, rute, dan pengaturan (tanpa kunci API).</p>
+        <div class="bar"><button id="bexp" class="btn" type="button">Unduh cadangan</button><label class="btn" style="display:inline-flex;align-items:center">Pulihkan<input id="bimp" type="file" accept=".json" hidden></label></div>
+      </div>
+      <div class="box">
+        <h3>Tentang data</h3>
+        <ul class="note" style="padding-left:18px;margin:0">
+          <li>Pasar, industri, dan konsumen besar: OpenStreetMap (Overpass) dan Mapbox Search Box, diambil langsung saat memindai.</li>
+          <li>Penduduk: grid WorldPop Global2 R2025A (Indonesia 2025, 1 km), dijumlahkan per area jangkauan.</li>
+          <li>Ukuran pasar konsumen: penduduk × konsumsi rumah tangga per kapita BPS Susenas 2024 (tidak termasuk makan di luar rumah).</li>
+          <li>Waktu tempuh, matriks jarak, dan rute: Mapbox Isochrone, Matrix, dan Optimization API.</li>
+          <li>Hari pasaran Jawa dihitung dari kalender (siklus 5 hari).</li>
+          <li>Skor REJEKI dan skor prospek adalah heuristik untuk membandingkan titik, bukan studi kelayakan.</li>
+        </ul>
+        <p class="ver" id="ver"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="sdlg">
+  <form id="sform" method="dialog">
+    <h3 style="font-size:22px;margin-bottom:4px">Catatan survei</h3>
+    <p class="note" id="splace"></p>
+    <div class="grid2">
+      <div><label class="fl" for="sc">Komoditas</label><select id="sc" class="inp w100"></select></div>
+      <div><label class="fl" for="sp">Produk</label><input id="sp" class="inp w100" placeholder="mis. cabai rawit merah" required></div>
+      <div><label class="fl" for="sh">Harga (Rp)</label><input id="sh" class="inp w100" type="number" min="0" step="100" inputmode="numeric" placeholder="45000"></div>
+      <div><label class="fl" for="su">Satuan</label><select id="su" class="inp w100"><option>kg</option><option>ikat</option><option>butir</option><option>ekor</option><option>liter</option><option>karung</option><option>ton</option><option>buah</option></select></div>
+      <div><label class="fl" for="sa">Ketersediaan</label><select id="sa" class="inp w100"><option>Melimpah</option><option selected>Cukup</option><option>Langka</option></select></div>
+      <div><label class="fl" for="sk">Kontak pedagang</label><input id="sk" class="inp w100" placeholder="nama / nomor"></div>
+    </div>
+    <label class="fl" for="sn">Catatan</label>
+    <textarea id="sn" class="inp w100" rows="2" placeholder="asal barang, volume per hari, pembeli utama…"></textarea>
+    <div class="bar" style="margin-top:12px;justify-content:flex-end"><button class="btn" value="cancel" type="button" id="scancel">Batal</button><button class="btn pri" value="ok" type="submit">Simpan</button></div>
+  </form>
+</dialog>
+
+<div id="report"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>window.REJEKI_BUILD={sha:'__BUILD__',date:'__DATE__'};</script>
+<script src="js/config.js?v=__BUILD__"></script>
+<script src="js/data.js?v=__BUILD__"></script>
+<script src="js/pop.js?v=__BUILD__"></script>
+<script src="js/app.js?v=__BUILD__"></script>
+</body>
+</html>

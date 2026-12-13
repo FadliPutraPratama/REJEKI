@@ -1,0 +1,949 @@
+/* REJEKI — aplikasi (tiga lensa: pasar fisik, offtaker, konsumen) */
+(() => {
+const {COMM,CM,TYPE_DEF,OFF_TYPES,OT,MB_MARKET,MB_OFF,MB_FALLBACK_OT,REGIONS,SEED,OPP,PRICE_LINKS,CONS_TYPES,CT,CONSUMPTION,CONS_SRC} = window.PPDATA;
+const POP = window.REJEKI_POP;
+
+/* ---------- util ---------- */
+const $ = s=>document.querySelector(s);
+const $$ = s=>[...document.querySelectorAll(s)];
+const esc = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const rad = x=>x*Math.PI/180;
+function hav(a,b,c,d){const dl=rad(c-a),dn=rad(d-b);const h=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))}
+const fmtKm = d=>d<1?Math.round(d*1000)+' m':d.toFixed(d<10?1:0)+' km';
+const fmtMin = s=>s==null?'':(s<60?'<1 mnt':Math.round(s/60)+' mnt');
+const fmtRp = n=>n==null||n===''?'-':'Rp '+Math.round(+n).toLocaleString('id-ID');
+const fmtN = n=>n==null?'–':Math.round(n).toLocaleString('id-ID');
+const fmtBig = n=>n==null?'–':n>=1e9?(n/1e9).toFixed(n>=1e10?0:1).replace('.',',')+' M':n>=1e6?(n/1e6).toFixed(n>=1e7?0:1).replace('.',',')+' jt':n>=1e4?Math.round(n/1e3)+' rb':fmtN(n);
+const fmtRpBig = n=>n==null||!isFinite(n)?'–':'Rp '+fmtBig(n);
+const WK2MO = 365/7/12;
+const norm = s=>String(s||'').toLowerCase().replace(/^(pasar|toko|kios|ud\.?|cv\.?|pt\.?)\s+/,'').replace(/[^a-z0-9]/g,'').slice(0,10);
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+function status(msg,err){const s=$('#status');s.textContent=msg||'';s.classList.toggle('err',!!err)}
+function prog(p){$('#prog').style.width=(p==null?0:Math.min(100,p))+'%';if(p>=100)setTimeout(()=>$('#prog').style.width='0',600)}
+function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const csvCell = v=>{v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const waLink = p=>{const d=String(p||'').replace(/[^\d]/g,'').replace(/^0/,'62');return d.length>8?'https://wa.me/'+d:''};
+async function pool(tasks,n,onDone){let i=0;const out=[];async function w(){while(i<tasks.length){const k=i++;try{out[k]=await tasks[k]()}catch(e){out[k]={error:e}}onDone&&onDone()}}await Promise.all(Array.from({length:Math.min(n,tasks.length)},w));return out}
+
+const RINGS=[5,10,15,25,50], BANDS=[15,30,45,60];
+const PASARAN=['Legi','Pahing','Pon','Wage','Kliwon'];
+const TODAY_PAS=(()=>{const n=new Date();const d=Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(1945,7,17))/864e5);return PASARAN[((d%5)+5)%5]})();
+const HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date().getDay()];
+
+/* ---------- konfigurasi ---------- */
+const CFG = Object.assign({mbToken:window.PP_MAPBOX_DEFAULT||'',useOSM:true,useMB:true,usePop:true,mbDepth:'standar',gkey:LS.get('gkey',''),akey:'',amodel:'claude-sonnet-5-5',cluster:true,heat:false,showCons:true,theme:'',prices:{},biz:{role:'jual',comm:'sayur',kw:'',cons:true}}, LS.get('cfg',{}));
+if(!CFG.mbToken) CFG.mbToken=window.PP_MAPBOX_DEFAULT||'';
+if(!CFG.prices) CFG.prices={};
+const saveCfg=()=>LS.set('cfg',CFG);
+const applyTheme=()=>{if(CFG.theme)document.documentElement.dataset.theme=CFG.theme;else delete document.documentElement.dataset.theme};
+applyTheme();
+
+/* ---------- state ---------- */
+const S = {center:null,label:'',admin:'',region:null,mode:'radius',radius:15,minutes:30,profile:'driving',iso:null,area:0,
+  markets:[],offs:[],cons:[],demand:null,pop:null,scanned:false,f:{kind:'',band:0,type:'',comm:'',q:'',sort:'d',ot:'',orole:'',ct:''},route:LS.get('route',[]),trip:null,reviews:{},gplaces:[],biz:null};
+
+/* ---------- peta ---------- */
+const map = L.map('map',{zoomControl:false,preferCanvas:false}).setView([-4.5,110.5],5);
+L.control.zoom({position:'topright'}).addTo(map);
+const mbTiles = id=>L.tileLayer(`https://api.mapbox.com/styles/v1/mapbox/${id}/tiles/512/{z}/{x}/{y}@2x?access_token=${CFG.mbToken}`,{tileSize:512,zoomOffset:-1,maxZoom:20,attribution:'© Mapbox © OpenStreetMap'});
+const bases = {'OpenStreetMap':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'})};
+if(CFG.mbToken){bases['Mapbox jalan']=mbTiles('streets-v12');bases['Satelit (lihat kebun, tambak, gudang)']=mbTiles('satellite-streets-v12')}
+(bases['Mapbox jalan']||bases.OpenStreetMap).addTo(map);
+const areaL=L.layerGroup().addTo(map), offL=L.layerGroup().addTo(map), consL=L.layerGroup(), routeL=L.layerGroup().addTo(map);
+if(CFG.showCons) consL.addTo(map);
+let mkL=null, heatL=null, meM=null;
+function makeMkLayer(){if(mkL)map.removeLayer(mkL);mkL=CFG.cluster&&L.markerClusterGroup?L.markerClusterGroup({maxClusterRadius:40,disableClusteringAtZoom:15,showCoverageOnHover:false}):L.layerGroup();mkL.addTo(map)}
+makeMkLayer();
+L.control.layers(bases,{'Area jangkauan':areaL,'Offtaker & mitra':offL,'Konsumen besar':consL,'Rute':routeL},{position:'topright',collapsed:true}).addTo(map);
+const meIcon=L.divIcon({className:'',html:'<div class="pin-me"></div>',iconSize:[20,20]});
+map.on('click',e=>setCenter(e.latlng.lat,e.latlng.lng,'Titik di peta',true));
+
+function drawArea(){
+  areaL.clearLayers(); if(!S.center) return;
+  if(S.mode==='time'&&S.iso){
+    const cols={15:'#0b5d63',30:'#11806a',45:'#a87b12',60:'#b4441f'};
+    S.iso.features.slice().sort((a,b)=>b.properties.contour-a.properties.contour).forEach(f=>{
+      L.geoJSON(f,{style:{color:cols[f.properties.contour]||'#0b5d63',weight:2,fillOpacity:.06},interactive:false}).addTo(areaL);
+      const ring=f.geometry.coordinates[0]; const top=ring.reduce((a,b)=>b[1]>a[1]?b:a);
+      L.tooltip({permanent:true,direction:'top',className:'ringlbl'}).setLatLng([top[1],top[0]]).setContent(f.properties.contour+' mnt').addTo(areaL);
+    });
+    return;
+  }
+  RINGS.filter(r=>r<=S.radius).forEach(r=>{
+    L.circle([S.center.lat,S.center.lng],{radius:r*1000,color:'#0b5d63',weight:r===S.radius?2:1,dashArray:r===S.radius?null:'4 6',fill:r===S.radius,fillOpacity:.04,interactive:false}).addTo(areaL);
+    L.tooltip({permanent:true,direction:'center',className:'ringlbl'}).setLatLng([S.center.lat+r/111.32,S.center.lng]).setContent(r+' km').addTo(areaL);
+  });
+}
+
+/* ---------- titik pusat & wilayah ---------- */
+function fitArea(){if(!S.center)return;const r=S.mode==='time'?(S.searchR||20):S.radius;map.fitBounds(L.latLng(S.center.lat,S.center.lng).toBounds(r*2000),{padding:[20,20]})}
+function setCenter(lat,lng,label,autoscan){
+  S.center={lat,lng}; S.label=label||''; S.region=null; S.iso=null; S.trip=null; routeL.clearLayers();
+  if(meM) meM.setLatLng([lat,lng]); else meM=L.marker([lat,lng],{icon:meIcon,zIndexOffset:1000,keyboard:false}).addTo(map);
+  drawArea(); fitArea(); renderWhere(); detectRegion(lat,lng);
+  if(autoscan) scan(); else status('Titik dipilih. Tekan "Pindai area".');
+}
+function nearestRegion(lat,lng){let best=null,bd=1e9;for(const r of REGIONS){const d=hav(lat,lng,r.center[0],r.center[1]);if(d<bd){bd=d;best=r}}return bd<350?best:null}
+async function detectRegion(lat,lng){
+  let reg=null,admin='';
+  try{
+    const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=10&accept-language=id`)).json();
+    const a=j.address||{}; const county=a.county||a.city||a.regency||a.municipality||''; const state=a.state||'';
+    admin=[a.city_district||a.suburb||a.village||a.town||'',county,state].filter(Boolean).join(', ');
+    reg=REGIONS.find(R=>R.match.test(county))||REGIONS.find(R=>R.prov&&R.prov.test(state));
+  }catch(e){
+    if(CFG.mbToken){try{const j=await (await fetch(`https://api.mapbox.com/search/geocode/v6/reverse?longitude=${lng}&latitude=${lat}&language=id&access_token=${CFG.mbToken}`)).json();
+      const c=j.features?.[0]?.properties?.context||{}; const county=c.place?.name||c.district?.name||''; const state=c.region?.name||'';
+      admin=[c.locality?.name||'',county,state].filter(Boolean).join(', ');
+      reg=REGIONS.find(R=>R.match.test(county))||REGIONS.find(R=>R.prov&&R.prov.test(state));}catch(e2){}}
+  }
+  if(!S.center||S.center.lat!==lat) return;
+  S.region=reg||nearestRegion(lat,lng); S.admin=admin;
+  if(!S.label||/^(Titik di peta|Lokasi saya|Titik terakhir)$/.test(S.label)) S.label=admin||S.label;
+  renderWhere(); renderRegion(); if(S.scanned){renderKom();renderOpp();renderKpi();renderCons()}
+}
+function renderWhere(){
+  if(!S.center){$('#where').innerHTML='<span>Titik belum dipilih</span>';return}
+  const area=S.mode==='time'?`${S.minutes} mnt ${({driving:'berkendara',cycling:'bersepeda',walking:'jalan kaki'})[S.profile]}`:`radius ${S.radius} km`;
+  $('#where').innerHTML=`<span><strong>${esc(S.label||'Titik terpilih')}</strong></span><span>${S.center.lat.toFixed(4)}, ${S.center.lng.toFixed(4)} · ${esc(area)}</span>${S.region?`<span>Profil: <strong>${esc(S.region.name)}</strong></span>`:''}<span>Hari ini ${esc(HARI)} ${esc(TODAY_PAS)}</span>`;
+}
+
+/* ---------- Overpass ---------- */
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+async function overpass(q){
+  let last;
+  for(const u of OVERPASS){
+    try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),95000);
+      const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal});
+      clearTimeout(t); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json();
+    }catch(e){last=e}
+  }
+  throw last;
+}
+const around=(lat,lng,km)=>`(around:${Math.round(km*1000)},${lat.toFixed(5)},${lng.toFixed(5)})`;
+function qMain(lat,lng,km){const a=around(lat,lng,km);return `[out:json][timeout:90];
+(
+ nwr${a}["amenity"="marketplace"];
+ nwr${a}["shop"~"^(wholesale|supermarket|seafood|greengrocer|butcher|farm|agrarian)$"]["name"];
+ nwr${a}["name"~"^(pasar|pusat grosir|tpi |tempat pelelangan)",i];
+ nwr${a}["man_made"="works"];
+ nwr${a}["industrial"];
+ nwr${a}["landuse"="industrial"]["name"];
+ nwr${a}["building"~"^(warehouse|industrial)$"]["name"];
+ nwr${a}["harbour"];
+ nwr${a}["landuse"="port"];
+ nwr${a}["amenity"="ferry_terminal"];
+ nwr${a}["name"~"(PKS|pabrik|mill|penggilingan|gudang|bulog|koperasi|KUD|cold storage|pelelangan|tapioka|crumb|pengepul|distributor|pelabuhan|dermaga|RPH|rumah potong)",i];
+);
+out center tags 2500;`}
+/* Lensa konsumen: hitungan sinyal permintaan + daftar pembeli akhir besar (satu kueri, beberapa keluaran) */
+const DEM_KEYS=['food','hotel','school','uni','health','shop','place','ibadah'];
+function qCons(lat,lng,km){const a=around(lat,lng,km), a2=around(lat,lng,Math.min(km,8));return `[out:json][timeout:90];
+nwr${a}["amenity"~"^(restaurant|cafe|fast_food|food_court)$"];out count;
+nwr${a}["tourism"~"^(hotel|guest_house|motel|hostel|resort)$"];out count;
+nwr${a}["amenity"~"^(school|kindergarten)$"];out count;
+nwr${a}["amenity"~"^(college|university)$"];out count;
+nwr${a}["amenity"~"^(hospital|clinic|doctors)$"];out count;
+nwr${a}["shop"~"^(convenience|supermarket|general|kiosk)$"];out count;
+node${a}["place"~"^(village|hamlet|suburb|neighbourhood|town|city)$"];out count;
+nwr${a}["amenity"="place_of_worship"];out count;
+(
+ nwr${a}["tourism"~"^(hotel|resort|motel|guest_house)$"]["name"];
+ nwr${a}["amenity"~"^(hospital|college|university|food_court)$"]["name"];
+ nwr${a}["craft"="caterer"];
+ nwr${a}["landuse"="military"]["name"];
+ nwr${a}["name"~"(SPPG|dapur (MBG|gizi|sehat)|makan bergizi|pemenuhan gizi|katering|catering|jasa boga|pesantren|ponpes|asrama|yonif|kodim|batalyon|brimob)",i];
+);
+out center tags 1500;
+nwr${a2}["amenity"~"^(restaurant|cafe|fast_food)$"]["name"];
+nwr${a2}["shop"="bakery"]["name"];
+out center tags 700;`}
+function consType(t,name){
+  const n=name||'';
+  for(const c of CONS_TYPES) if(c.re&&c.re.test(n)) return c.id;
+  if(t.craft==='caterer') return 'katering';
+  if(t.amenity==='hospital') return 'rs';
+  if(t.amenity==='college'||t.amenity==='university') return 'kampus';
+  if(t.amenity==='food_court') return 'foodcourt';
+  if(t.tourism) return 'hotel';
+  if(t.landuse==='military'||t.military) return 'militer';
+  if(t.shop==='bakery') return 'bakery';
+  if(/^(restaurant|cafe|fast_food)$/.test(t.amenity||'')) return 'resto';
+  return null;
+}
+const isMarketTag=(t,n)=>t.amenity==='marketplace'||/^(wholesale|supermarket|seafood|greengrocer|butcher|farm|agrarian)$/.test(t.shop||'')||/^(pasar|pusat grosir|tpi |tempat pelelangan)/i.test(n);
+function marketType(t,name){
+  const n=(name||'').toLowerCase();
+  if(/pasar induk/.test(n)) return 'induk';
+  if(/ikan|\btpi\b|pelelangan|seafood/.test(n)||t.shop==='seafood') return 'ikan';
+  if(/hewan|ternak|unggas|\bsapi\b|daging/.test(n)||t.shop==='butcher') return 'hewan';
+  if(/sayur/.test(n)||t.shop==='greengrocer') return 'sayur';
+  if(/buah/.test(n)) return 'buah';
+  if(/grosir|agen\b|distributor/.test(n)||t.shop==='wholesale') return 'grosir';
+  if(/malam|night|kuliner|senggol/.test(n)) return 'malam';
+  if(t.shop==='supermarket'||/mart\b|swalayan|hypermart|supermarket|indomaret|alfamart/.test(n)) return 'modern';
+  return 'tradisional';
+}
+function offType(txt,fallback){const o=OFF_TYPES.find(x=>x.id!=='industri'&&x.re.test(txt));return o?o.id:(fallback||'industri')}
+const SUPPLY_OT=new Set(['saprotan','peternakan','pakan']);
+const SPECIFIC_OT=new Set(['pks','karet','padi','tapioka','ikan','kelapa','kayu','rph','es','pakan']);
+const GENERIC_OT=new Set(['industri','gudang','logistik']);
+const JUNK=/bengkel|pulsa|\bcell(ular)?\b|phone|ponsel|interior|furnitur|mebel|salon|laundry|gun ?shop|senjata|\bbank\b|leasing|finance|adira|showroom|dealer|percetakan|printing|sablon|konveksi|\bpool\b|travel|rental|apotek|optik|elektronik|komputer|aluminium|\bkaca\b|bangunan|baja ringan|las\b|variasi|ban\b|oli\b|spare ?part|parfum|kosmetik|fashion|butik|hijab|sepatu|tas\b|jam\b|emas|perhiasan|studio|foto|event|wedding|dekorasi|meubel|springbed|asuransi|notaris|kantor|sekolah|masjid|gereja/i;
+
+/* ---------- Mapbox ---------- */
+function mbGrid(lat,lng,R){
+  const n = CFG.mbDepth==='hemat'?1 : CFG.mbDepth==='detail'?(R<=5?2:R<=15?3:R<=30?4:5) : (R<=5?1:R<=15?2:3);
+  const dLat=R/111.32, dLng=R/(111.32*Math.cos(rad(lat))); const cells=[];
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const a=lat-dLat+2*dLat*i/n, b=lat-dLat+2*dLat*(i+1)/n, c=lng-dLng+2*dLng*j/n, d=lng-dLng+2*dLng*(j+1)/n;
+    const cl=(a+b)/2, cg=(c+d)/2; if(hav(lat,lng,cl,cg)>R*1.45) continue; cells.push([c,a,d,b,cg,cl]);
+  }
+  return cells;
+}
+function mbInfo(){const R=S.mode==='time'?(S.searchR||25):S.radius;const n=mbGrid(-2,112,R).length*(MB_MARKET.length+MB_OFF.length);$('#mbinfo').textContent=`Perkiraan ${n} permintaan Mapbox Search per pindaian pada jangkauan saat ini (kuota gratis Mapbox berlaku per bulan).`}
+const MBC=new Map();
+async function mbSearch(lat,lng,R,onP){
+  S.mbLimited=false;
+  const cells=mbGrid(lat,lng,R); const tasks=[];
+  for(const cat of [...MB_MARKET,...MB_OFF]) for(const c of cells) tasks.push(async()=>{
+    const u=`https://api.mapbox.com/search/searchbox/v1/category/${cat}?access_token=${CFG.mbToken}&language=id&limit=25&country=id&proximity=${c[4].toFixed(5)},${c[5].toFixed(5)}&bbox=${c.slice(0,4).map(v=>v.toFixed(5)).join(',')}`;
+    const key=cat+'|'+c.slice(0,4).map(v=>v.toFixed(3)).join(',');
+    if(MBC.has(key)) return {cat,f:MBC.get(key)};
+    for(let k=0;k<4;k++){
+      const r=await fetch(u); if(r.status===401||r.status===403) throw new Error('token');
+      if(r.status===429){await sleep(1200*(k+1)+Math.random()*400);continue}
+      if(!r.ok) return {cat,f:[]}; const j=await r.json(); const f=j.features||[]; MBC.set(key,f); return {cat,f};
+    }
+    return {cat,f:[],limited:true};
+  });
+  let done=0; const res=await pool(tasks,4,()=>onP&&onP(++done/tasks.length));
+  if(res.some(x=>x?.limited)) S.mbLimited=true;
+  if(res.some(x=>x?.error?.message==='token')&&!res.some(x=>x?.f?.length)) throw new Error('Token Mapbox ditolak');
+  const seen=new Map();
+  res.forEach(x=>{if(!x||!x.f)return;x.f.forEach(f=>{const p=f.properties||{};const id=p.mapbox_id||(p.name+f.geometry.coordinates);if(!seen.has(id))seen.set(id,{cat:x.cat,f});else seen.get(id).cats=(seen.get(id).cats||[]).concat(x.cat)})});
+  return [...seen.values()];
+}
+/* Pencarian teks Mapbox untuk pembeli institusi yang jarang punya kategori sendiri (dapur SPPG, katering) */
+async function mbText(lat,lng,R){
+  const dLat=R/111.32, dLng=R/(111.32*Math.cos(rad(lat)));
+  const bbox=[lng-dLng,lat-dLat,lng+dLng,lat+dLat].map(v=>v.toFixed(5)).join(',');
+  const out=[];
+  for(const q of ['SPPG','dapur MBG','katering','catering']){
+    try{
+      const r=await fetch(`https://api.mapbox.com/search/searchbox/v1/forward?q=${encodeURIComponent(q)}&access_token=${CFG.mbToken}&language=id&limit=10&country=id&types=poi&proximity=${lng.toFixed(5)},${lat.toFixed(5)}&bbox=${bbox}`);
+      if(!r.ok) continue; const j=await r.json(); (j.features||[]).forEach(f=>out.push(f));
+    }catch(e){}
+  }
+  return out;
+}
+function hoursToday(md){
+  const p=md?.open_hours?.periods; if(!p||!p.length) return '';
+  if(p.length===1&&p[0].open?.time==='0000'&&!p[0].close) return 'Buka 24 jam';
+  const d=new Date().getDay(); const t=p.find(x=>x.open?.day===d); if(!t) return 'Tutup hari ini';
+  const f=s=>s?s.slice(0,2)+'.'+s.slice(2):'?'; return `Buka hari ini ${f(t.open.time)}–${f(t.close?.time)}`;
+}
+
+/* ---------- komoditas ---------- */
+function inferComm(m){
+  const out={};
+  const txt=[m.name,m.alt,m.tags?.product,m.tags?.produce,m.tags?.description,m.tags?.shop,m.cats?.join(' ')].filter(Boolean).join(' ');
+  COMM.forEach(c=>{if(c.re.test(txt)) out[c.id]=2});
+  if(m.cat==='fishmonger') out.ikan=2; if(m.cat==='butcher_shop') out.daging=out.daging||2;
+  (TYPE_DEF[m.type]?.d||[]).forEach(id=>{if(!out[id]) out[id]=1});
+  if(m.review) Object.keys(m.review.hits).forEach(id=>out[id]=3);
+  m.comm=out;
+}
+function offComm(o){const out={};const txt=[o.name,o.alt,o.tags?.product,o.tags?.industrial].filter(Boolean).join(' ');COMM.forEach(c=>{if(c.re.test(txt))out[c.id]=2});(OT[o.ot].c||[]).forEach(id=>{if(!out[id])out[id]=1});o.comm=out}
+
+/* ---------- area ---------- */
+function inRing(pt,ring){let x=pt[0],y=pt[1],ins=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins}return ins}
+function inPoly(pt,g){if(g.type==='Polygon')return inRing(pt,g.coordinates[0]);if(g.type==='MultiPolygon')return g.coordinates.some(p=>inRing(pt,p[0]));return false}
+function polyAreaKm2(g){const ring=g.type==='Polygon'?g.coordinates[0]:g.coordinates[0][0];const lat0=rad(ring[0][1]);let s=0;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const xi=ring[i][0]*111.32*Math.cos(lat0),yi=ring[i][1]*110.57,xj=ring[j][0]*111.32*Math.cos(lat0),yj=ring[j][1]*110.57;s+=xj*yi-xi*yj}return Math.abs(s/2)}
+function bandOf(p){
+  if(S.mode==='time'&&S.iso){const fs=S.iso.features.slice().sort((a,b)=>a.properties.contour-b.properties.contour);for(const f of fs) if(inPoly([p.lng,p.lat],f.geometry)) return f.properties.contour;return 0}
+  return RINGS.find(r=>p.d<=r)||0;
+}
+async function fetchIso(){
+  const bands=BANDS.filter(b=>b<=S.minutes);
+  const u=`https://api.mapbox.com/isochrone/v1/mapbox/${S.profile}/${S.center.lng.toFixed(5)},${S.center.lat.toFixed(5)}?contours_minutes=${bands.join(',')}&polygons=true&denoise=0.5&generalize=${S.profile==='driving'?1500:200}&access_token=${CFG.mbToken}`;
+  const r=await fetch(u); if(!r.ok) throw new Error('Isochrone gagal (HTTP '+r.status+')'); return r.json();
+}
+
+/* ---------- penduduk dalam jangkauan ---------- */
+async function popSum(lat,lng,R){
+  const dLat=R/111.32, dLng=R/(111.32*Math.cos(rad(lat)));
+  const bbox={n:lat+dLat,s:lat-dLat,w:lng-dLng,e:lng+dLng};
+  let cls;
+  if(S.mode==='time'&&S.iso){
+    const fs=S.iso.features.slice().sort((a,b)=>a.properties.contour-b.properties.contour);
+    cls=(a,b)=>{for(const f of fs) if(inPoly([b,a],f.geometry)) return f.properties.contour; return 0};
+  } else cls=(a,b)=>{const d=hav(lat,lng,a,b); return d<=R?RINGS.find(r=>d<=r):0};
+  return POP.sum(bbox,cls);
+}
+
+/* ---------- PINDAI ---------- */
+let scanTok=0;
+async function scan(){
+  if(!S.center){status('Pilih titik dulu: "Lokasi saya", cari kota, atau klik peta.',true);return}
+  const tok=++scanTok, {lat,lng}=S.center; $('#scan').disabled=true; prog(5);
+  const warn=[];
+  try{
+    let R=S.radius;
+    if(S.mode==='time'){
+      if(!CFG.mbToken){status('Mode waktu tempuh butuh token Mapbox (tab Simpan & atur).',true);$('#scan').disabled=false;prog(null);return}
+      status('Menghitung area waktu tempuh…');
+      S.iso=await fetchIso(); if(tok!==scanTok) return;
+      const big=S.iso.features.reduce((a,b)=>a.properties.contour>b.properties.contour?a:b);
+      const ring=big.geometry.type==='Polygon'?big.geometry.coordinates[0]:big.geometry.coordinates[0][0];
+      R=Math.min(70,Math.max(...ring.map(c=>hav(lat,lng,c[1],c[0])))+0.5); S.searchR=R; S.area=polyAreaKm2(big.geometry);
+      drawArea(); fitArea();
+    } else {S.searchR=R; S.area=Math.PI*R*R}
+    status(`Memindai ${S.mode==='time'?S.minutes+' menit':R+' km'}: OpenStreetMap${CFG.useMB&&CFG.mbToken?' + Mapbox':''}…`); prog(12);
+    const useMB=CFG.useMB&&CFG.mbToken;
+    const jobs=[
+      CFG.useOSM?overpass(qMain(lat,lng,R)):Promise.resolve(null),
+      useMB?mbSearch(lat,lng,R,p=>prog(12+p*70)):Promise.resolve(null),
+      CFG.useOSM?overpass(qCons(lat,lng,R)):Promise.resolve(null),
+      useMB?mbText(lat,lng,R):Promise.resolve(null),
+      CFG.usePop?popSum(lat,lng,R):Promise.resolve(null),
+    ];
+    const [osm,mb,dem,mbt,pop]=await Promise.allSettled(jobs);
+    if(tok!==scanTok) return;
+    if(CFG.useOSM&&osm.status==='rejected') warn.push('OpenStreetMap (pasar) tidak merespons');
+    if(CFG.useOSM&&dem.status==='rejected') warn.push('OpenStreetMap (konsumen) tidak merespons');
+    if(useMB&&mb.status==='rejected') warn.push('Mapbox: '+(mb.reason?.message||'gagal'));
+    if(CFG.usePop&&pop.status==='rejected') warn.push('data penduduk gagal dimuat');
+    if(S.mbLimited) warn.push('sebagian permintaan Mapbox dibatasi (coba pindai lagi sebentar)');
+    const markets=[], offs=[], cons=[];
+    const addC=c=>{const dup=cons.find(x=>hav(x.lat,x.lng,c.lat,c.lng)<0.15&&norm(x.name)===norm(c.name));if(dup){['phone','hours','web','addr'].forEach(k=>{if(c[k]&&!dup[k])dup[k]=c[k]});dup.srcs=[...new Set([...(dup.srcs||[dup.src]),c.src])];return}cons.push(c)};
+    const addM=m=>{
+      const dup=markets.find(x=>hav(x.lat,x.lng,m.lat,m.lng)<0.12&&(norm(x.name)===norm(m.name)||/tanpa nama/.test(x.name)));
+      if(dup){ if(/tanpa nama/.test(dup.name)) dup.name=m.name; dup.srcs=[...new Set([...(dup.srcs||[dup.src]),m.src])]; ['phone','hours','web','addr','g','alt'].forEach(k=>{if(m[k]&&!dup[k])dup[k]=m[k]}); if(m.kind==='pasar'&&dup.kind!=='pasar'){dup.kind='pasar';dup.type=m.type} return; }
+      markets.push(m);
+    };
+    const addO=o=>{const dup=offs.find(x=>hav(x.lat,x.lng,o.lat,o.lng)<0.12&&norm(x.name)===norm(o.name));if(dup){['phone','hours','web','addr'].forEach(k=>{if(o[k]&&!dup[k])dup[k]=o[k]});return}offs.push(o)};
+    // OSM
+    if(osm.value){const seen=new Set();for(const e of osm.value.elements||[]){
+      const t=e.tags||{}, name=(t.name||t['name:id']||'').trim(), la=e.lat??e.center?.lat, lo=e.lon??e.center?.lon;
+      if(la==null||seen.has(e.type+e.id)) continue; seen.add(e.type+e.id);
+      const base={lat:la,lng:lo,tags:t,src:'osm',osm:`https://www.openstreetmap.org/${e.type}/${e.id}`,phone:t.phone||t['contact:phone']||'',web:t.website||'',id:'o'+e.type[0]+e.id};
+      if(isMarketTag(t,name)){const type=marketType(t,name);addM({...base,name:name||'Pasar tanpa nama',type,kind:type==='modern'||(t.shop&&t.amenity!=='marketplace'&&type!=='induk')?'pedagang':'pasar'})}
+      else{ if(!name&&!t.harbour&&t.landuse!=='port') continue;
+        const txt=[name,t.industrial,t.product,t.man_made,t.harbour?'harbour':'',t.landuse==='port'?'port':'',t.amenity==='ferry_terminal'?'ferry':'',t.operator].filter(Boolean).join(' ');
+        addO({...base,name:name||'Pelabuhan',ot:offType(txt)}) }
+    }}
+    // Mapbox
+    if(mb.value){for(const {cat,f,cats} of mb.value){
+      const p=f.properties||{}, md=p.metadata||{}, [lo,la]=f.geometry.coordinates, name=p.name||'Tanpa nama', alt=p.name_local?Object.values(p.name_local)[0]:'';
+      const base={lat:la,lng:lo,src:'mapbox',id:'m'+(p.mapbox_id||name+la),name,alt:alt!==name?alt:'',addr:p.full_address||p.address||'',phone:md.phone||'',web:md.website||'',hours:hoursToday(md),cat,cats:[cat,...(cats||[]),...(p.poi_category_ids||[])],tags:{}};
+      const txt=name+' '+alt;
+      if(MB_MARKET.includes(cat)){
+        let type,kind='pedagang';
+        if(/\bpasar\b|market|pajak\b/i.test(txt)){type=marketType({},txt);kind=type==='modern'?'pedagang':'pasar'}
+        else if(cat==='supermarket') type='modern';
+        else if(cat==='fishmonger') type='ikan';
+        else if(cat==='butcher_shop') type='hewan';
+        else if(cat==='food_wholesaler'||cat==='wholesale_store'){ if(cat==='wholesale_store'&&!COMM.some(c=>c.re.test(txt))&&!/grosir|agen|sembako|distribut/i.test(txt)) continue; type='grosir' }
+        else type=COMM.some(c=>c.re.test(txt))?marketType({},txt):'kios';
+        if(type==='tradisional'&&kind==='pedagang') type='kios';
+        addM({...base,type,kind});
+      } else {
+        if(JUNK.test(txt)) continue;
+        addO({...base,ot:offType(txt+' '+(p.poi_category||[]).join(' '),MB_FALLBACK_OT[cat])});
+      }
+    }}
+    // data awal & Google
+    for(const s of [...SEED,...S.gplaces]) addM({...s,kind:s.kind||(s.type==='modern'||s.type==='grosir'?'pedagang':'pasar'),tags:s.tags||{}});
+    // filter area, jarak, komoditas
+    const inside=p=>{p.d=hav(lat,lng,p.lat,p.lng);if(S.mode==='time'){p.band=bandOf(p);return p.band>0}p.band=bandOf(p);return p.d<=S.radius};
+    // Konsumen (OSM)
+    S.demand=null;
+    if(dem.value){
+      const els=dem.value.elements||[]; const counts=els.filter(e=>e.type==='count').map(e=>+(e.tags?.total||0));
+      S.demand=Object.fromEntries(DEM_KEYS.map((k,i)=>[k,counts[i]||0]));
+      const seen=new Set();
+      for(const e of els){ if(e.type==='count') continue;
+        const t=e.tags||{}, name=(t.name||'').trim(), la=e.lat??e.center?.lat, lo=e.lon??e.center?.lon;
+        if(la==null||!name||seen.has(e.type+e.id)) continue; seen.add(e.type+e.id);
+        const ct=consType(t,name); if(!ct) continue;
+        addC({id:'k'+e.type[0]+e.id,name,lat:la,lng:lo,ct,src:'osm',osm:`https://www.openstreetmap.org/${e.type}/${e.id}`,phone:t.phone||t['contact:phone']||'',web:t.website||'',tags:t,stars:t.stars||'',beds:t.beds||t['capacity:beds']||'',rooms:t.rooms||''});
+      }
+    }
+    // Konsumen (Mapbox teks: SPPG, katering)
+    if(mbt.value){for(const f of mbt.value){
+      const p=f.properties||{}, md=p.metadata||{}, [lo,la]=f.geometry.coordinates, name=p.name||'';
+      const ct=consType({},name+' '+(p.poi_category||[]).join(' ')); if(!ct||!['sppg','katering'].includes(ct)) continue;
+      addC({id:'mk'+(p.mapbox_id||name+la),name,lat:la,lng:lo,ct,src:'mapbox',addr:p.full_address||p.address||'',phone:md.phone||'',web:md.website||'',hours:hoursToday(md),tags:{}});
+    }}
+    S.markets=markets.filter(inside); S.offs=offs.filter(inside); S.cons=cons.filter(inside);
+    S.markets.forEach(m=>{if(S.reviews[m.name])m.review=S.reviews[m.name];inferComm(m);m.pas=PASARAN.find(x=>new RegExp('\\b'+x+'\\b','i').test(m.name))||''});
+    S.offs.forEach(offComm);
+    S.cons.forEach(c=>{c.comm=Object.fromEntries((CT[c.ct].c||[]).map(id=>[id,1]))});
+    S.markets.sort((a,b)=>a.d-b.d); S.offs.sort((a,b)=>a.d-b.d); S.cons.sort((a,b)=>(CT[b.ct].w-CT[a.ct].w)||a.d-b.d);
+    S.pop=pop.value||null;
+    S.scanned=true; S.f={kind:'',band:0,type:'',comm:'',q:'',sort:'d',ot:'',orole:'',ct:''}; $('#fq').value=''; $('#sort').value='d';
+    renderAll(); prog(90);
+    const nP=S.markets.filter(m=>m.kind==='pasar').length;
+    status(`${nP} pasar, ${S.markets.length-nP} pedagang/grosir, ${S.offs.length} offtaker & mitra, ${S.cons.length} konsumen besar${S.pop?', ±'+fmtBig(S.pop.total)+' penduduk':''}.${warn.length?' Peringatan: '+warn.join('; ')+'.':''}`, warn.length>0&&!S.markets.length);
+    history.replaceState(null,'',`#${lat.toFixed(5)},${lng.toFixed(5)},${S.mode==='time'?'t'+S.minutes:S.radius}`);
+    LS.set('last',{lat,lng,r:S.radius,name:S.label});
+    if(CFG.mbToken) travelTimes(tok);
+    if(S.biz) runBiz();
+  }catch(e){ status('Pindai gagal: '+(e.message||e),true) }
+  finally{ if(tok===scanTok){$('#scan').disabled=false;prog(100)} }
+}
+
+/* ---------- waktu tempuh (Matrix) ---------- */
+async function travelTimes(tok){
+  const prof=S.mode==='time'?S.profile:'driving';
+  const pts=[...S.markets.filter(m=>m.kind==='pasar'),...S.offs,...S.cons.filter(c=>CT[c.ct].big),...S.markets.filter(m=>m.kind!=='pasar')].sort((a,b)=>a.d-b.d).slice(0,49);
+  const chunks=[];for(let i=0;i<pts.length;i+=24)chunks.push(pts.slice(i,i+24));
+  for(const ch of chunks){
+    try{
+      const coords=[[S.center.lng,S.center.lat],...ch.map(p=>[p.lng,p.lat])].map(c=>c[0].toFixed(5)+','+c[1].toFixed(5)).join(';');
+      const j=await (await fetch(`https://api.mapbox.com/directions-matrix/v1/mapbox/${prof}/${coords}?sources=0&annotations=duration,distance&access_token=${CFG.mbToken}`)).json();
+      if(tok!==scanTok) return; if(j.code!=='Ok') break;
+      ch.forEach((p,i)=>{p.tt=j.durations[0][i+1];p.td=j.distances[0][i+1]});
+    }catch(e){break}
+    await sleep(250);
+  }
+  if(tok===scanTok){renderList();renderOff();renderConsList();if(S.biz)runBiz()}
+}
+
+/* ---------- render ---------- */
+function renderAll(){renderMarkers();renderFilters();renderList();renderKom();renderOpp();renderOff();renderCons();renderKpi();renderRoute()}
+function visibleMarkets(){
+  const q=S.f.q.toLowerCase(); let l=S.markets.filter(m=>(!S.f.kind||m.kind===S.f.kind)&&(!S.f.band||m.band===S.f.band)&&(!S.f.type||m.type===S.f.type)&&(!S.f.comm||m.comm[S.f.comm])&&(!q||(m.name+' '+(m.alt||'')).toLowerCase().includes(q)));
+  const s=S.f.sort; if(s==='tt') l=l.slice().sort((a,b)=>(a.tt??1e9)-(b.tt??1e9)); else if(s==='c') l=l.slice().sort((a,b)=>Object.keys(b.comm).length-Object.keys(a.comm).length); else if(s==='r') l=l.slice().sort((a,b)=>(b.g?.rating||0)-(a.g?.rating||0));
+  return l;
+}
+const commNames=(m,min)=>Object.entries(m.comm||{}).filter(([,t])=>t>=min).map(([id])=>CM[id].l);
+function renderMarkers(){
+  makeMkLayer(); offL.clearLayers(); if(heatL){map.removeLayer(heatL);heatL=null}
+  const vis=visibleMarkets();
+  vis.forEach(m=>{
+    const cls=`pm s-${m.src} ${m.type==='induk'?'big':''} ${m.kind!=='pasar'?'kios':''}`;
+    L.marker([m.lat,m.lng],{icon:L.divIcon({className:'',html:`<i class="${cls}"></i>`,iconSize:[14,14]}),title:m.name})
+     .bindPopup(`<b>${esc(m.name)}</b><br>${esc(TYPE_DEF[m.type].l)} · ${fmtKm(m.d)}${m.tt!=null?' · '+fmtMin(m.tt):''}<br>${commNames(m,2).map(esc).join(', ')||'<i>komoditas belum terdeteksi</i>'}`)
+     .on('click',()=>focusCard('c-'+m.id)).addTo(mkL);
+  });
+  S.offs.filter(o=>!S.f.ot||o.ot===S.f.ot).forEach(o=>{
+    L.marker([o.lat,o.lng],{icon:L.divIcon({className:'',html:`<i class="po ${SUPPLY_OT.has(o.ot)?'sup':''}"></i>`,iconSize:[12,12]}),title:o.name})
+     .bindPopup(`<b>${esc(o.name)}</b><br>${esc(OT[o.ot].l)} · ${fmtKm(o.d)}${o.phone?'<br>'+esc(o.phone):''}`).on('click',()=>focusCard('o-'+o.id)).addTo(offL);
+  });
+  consL.clearLayers();
+  S.cons.filter(c=>CT[c.ct].big||c.d<=3).filter(c=>!S.f.ct||c.ct===S.f.ct).slice(0,600).forEach(c=>{
+    L.marker([c.lat,c.lng],{icon:L.divIcon({className:'',html:`<i class="pc ${CT[c.ct].big?'big':''}"></i>`,iconSize:[14,14]}),title:c.name})
+     .bindPopup(`<b>${esc(c.name)}</b><br>${esc(CT[c.ct].l)} · ${fmtKm(c.d)}${c.phone?'<br>'+esc(c.phone):''}`).on('click',()=>focusCard('n-'+c.id)).addTo(consL);
+  });
+  if(CFG.heat&&L.heatLayer&&vis.length){heatL=L.heatLayer(vis.map(m=>[m.lat,m.lng,m.kind==='pasar'?1:.35]),{radius:28,blur:22,minOpacity:.25}).addTo(map)}
+}
+function bandLabel(b,i,arr){return S.mode==='time'?`${i?arr[i-1]:0}–${b} mnt`:`${i?arr[i-1]:0}–${b} km`}
+function renderFilters(){
+  const nP=S.markets.filter(m=>m.kind==='pasar').length;
+  $('#kindf').innerHTML=[['', 'Semua ('+S.markets.length+')'],['pasar','Pasar ('+nP+')'],['pedagang','Pedagang & grosir ('+(S.markets.length-nP)+')']].map(([k,l])=>`<button class="fchip" data-kind="${k}" aria-pressed="${S.f.kind===k}">${l}</button>`).join('');
+  const bands=S.mode==='time'?BANDS.filter(b=>b<=S.minutes):RINGS.filter(r=>r<=S.radius); const bc={}; S.markets.forEach(m=>bc[m.band]=(bc[m.band]||0)+1);
+  $('#ringf').innerHTML=`<button class="fchip" data-band="0" aria-pressed="${!S.f.band}">Semua jarak</button>`+bands.map((b,i,a)=>`<button class="fchip" data-band="${b}" aria-pressed="${S.f.band===b}">${bandLabel(b,i,a)} (${bc[b]||0})</button>`).join('');
+  const tc={}; S.markets.forEach(m=>tc[m.type]=(tc[m.type]||0)+1);
+  $('#typef').innerHTML=`<button class="fchip" data-type="" aria-pressed="${!S.f.type}">Semua jenis</button>`+Object.entries(tc).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<button class="fchip" data-type="${t}" aria-pressed="${S.f.type===t}">${esc(TYPE_DEF[t].l)} (${n})</button>`).join('')+(S.f.comm?`<button class="fchip" data-comm="" aria-pressed="true">${esc(CM[S.f.comm].l)} ✕</button>`:'');
+}
+const gmSearch=p=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name+' '+p.lat.toFixed(5)+','+p.lng.toFixed(5))}`;
+const gmDir=p=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+function contactHtml(p){
+  const a=[]; if(p.phone){a.push(`<a href="tel:${esc(p.phone.replace(/\s/g,''))}">${esc(p.phone)}</a>`);const w=waLink(p.phone);if(w)a.push(`<a href="${w}" target="_blank" rel="noopener">WhatsApp</a>`)}
+  if(p.hours)a.push(`<span class="note">${esc(p.hours)}</span>`); if(p.web)a.push(`<a href="${esc(/^https?:/.test(p.web)?p.web:'https://'+p.web)}" target="_blank" rel="noopener">Situs</a>`);
+  return a.length?`<div class="contact">${a.join('')}</div>`:'';
+}
+const inRoute=id=>S.route.some(r=>r.id===id);
+function actsHtml(p,kind){
+  return `<div class="acts"><a href="${gmSearch(p)}" target="_blank" rel="noopener">Google Maps</a><a href="${gmDir(p)}" target="_blank" rel="noopener">Arah</a>${p.osm?`<a href="${esc(p.osm)}" target="_blank" rel="noopener">OSM</a>`:''}
+   <button class="btn sm" type="button" data-addr="${esc(kind)}:${esc(p.id)}">${inRoute(p.id)?'✓ Di rute':'+ Rute'}</button>
+   <button class="btn sm" type="button" data-survey="${esc(kind)}:${esc(p.id)}">Catat survei</button>
+   ${kind==='m'&&CFG.gkey?`<button class="btn sm" type="button" data-rv="${esc(p.id)}">Baca ulasan Google</button>`:''}</div>`;
+}
+const SRC_L={osm:'OpenStreetMap',seed:'Data awal',google:'Google',mapbox:'Mapbox'};
+function renderList(){
+  if(!S.scanned) return; const list=visibleMarkets();
+  if(!list.length){$('#list').innerHTML='<p class="empty">Tidak ada yang cocok dengan saringan ini.</p>';return}
+  const surv=LS.get('survey',[]);
+  $('#list').innerHTML=list.slice(0,300).map(m=>{
+    const chips=Object.entries(m.comm).sort((a,b)=>b[1]-a[1]).map(([id,t])=>`<span class="chip t${t}" title="${t===3?'dari ulasan Google':t===2?'dari nama/tag/kategori':'perkiraan dari jenis pasar'}">${esc(CM[id].l)}</span>`).join('');
+    const hot=m.pas?(m.pas===TODAY_PAS?`<span class="chip hot">Ramai hari ini (${esc(m.pas)})</span>`:`<span class="chip">Pasaran ${esc(m.pas)}</span>`):'';
+    const tt=m.tt!=null?`<span class="chip tt">${fmtMin(m.tt)} · ${fmtKm(m.td/1000)} via jalan</span>`:'';
+    const src=(m.srcs||[m.src]).map(s=>SRC_L[s]).join(' + ');
+    const g=m.g?` · ★ ${esc(m.g.rating??'-')} (${esc(m.g.count??0)})`:'';
+    const ns=surv.filter(s=>s.pid===m.id).length;
+    const rv=m.review?`<div class="rv">Dari ${m.review.n} ulasan Google: ${Object.entries(m.review.hits).sort((a,b)=>b[1]-a[1]).map(([id,n])=>esc(CM[id].l)+' ('+n+'×)').join(', ')||'tidak ada kata kunci komoditas'}</div>`:'';
+    return `<article class="mk" id="c-${esc(m.id)}"><h3>${esc(m.name)}</h3>
+      <div class="meta">${esc(TYPE_DEF[m.type].l)} · ${fmtKm(m.d)} · ${esc(src)}${g}${m.alt?' · '+esc(m.alt):''}${ns?` · ${ns} catatan survei`:''}</div>
+      ${m.addr?`<div class="note">${esc(m.addr)}</div>`:''}
+      <div class="chips" style="margin-top:4px">${tt}${hot}${chips}</div>${rv}${contactHtml(m)}${actsHtml(m,'m')}</article>`}).join('')+(list.length>300?`<p class="note">Menampilkan 300 dari ${list.length}. Persempit saringan.</p>`:'');
+}
+function focusCard(id){
+  const tab=id.startsWith('o-')?'off':id.startsWith('n-')?'kon':'pasar'; activateTab(tab);
+  const el=document.getElementById(id); if(el){el.scrollIntoView({block:'center',behavior:'smooth'});el.style.background='var(--soft)';setTimeout(()=>el.style.background='',1600)}
+}
+function commStats(){
+  const st={}; COMM.forEach(c=>st[c.id]={det:0,est:0,off:0});
+  S.markets.forEach(m=>Object.entries(m.comm).forEach(([id,t])=>{const w=m.kind==='pasar'?1:1;if(t>=2)st[id].det+=w;else st[id].est+=w}));
+  S.offs.forEach(o=>Object.keys(o.comm||{}).forEach(id=>st[id].off++));
+  return st;
+}
+function renderKom(){
+  if(!S.scanned) return;
+  const st=commStats(); const rows=COMM.map(c=>({...c,...st[c.id],tot:st[c.id].det+st[c.id].est})).filter(r=>r.tot||r.off).sort((a,b)=>b.det-a.det||b.tot-a.tot);
+  const max=Math.max(1,...rows.map(r=>r.tot));
+  $('#komrows').innerHTML=rows.length?rows.map(r=>`<div class="row"><button data-comm="${r.id}">${esc(r.l)}</button><div class="track"><i class="est" style="width:${r.tot/max*100}%"></i><i style="width:${r.det/max*100}%"></i></div><span class="num" title="${r.det} terdeteksi, ${r.est} perkiraan, ${r.off} offtaker/mitra">${r.det}<span class="note">/${r.tot}</span></span></div>`).join('')+'<p class="note">Angka: titik terdeteksi / total termasuk perkiraan.</p>':'<p class="empty">Belum ada komoditas.</p>';
+  $('#komreg').innerHTML=S.region?S.region.comm.map(id=>`<span class="chip">${esc(CM[id].l)}</span>`).join('')+`<p class="note" style="width:100%">Sumber: profil ${esc(S.region.name)}.</p>`:'<p class="note">Wilayah belum dikenali.</p>';
+  renderPrice();
+}
+function renderPrice(){
+  const sv=LS.get('survey',[]); const near=S.center?sv.filter(s=>hav(S.center.lat,S.center.lng,s.lat,s.lng)<=(S.searchR||S.radius)&&s.price):[];
+  const g={}; near.forEach(s=>{const k=s.comm+'|'+s.product.toLowerCase().trim()+'|'+s.unit;const k2=Object.keys(g).find(x=>x.split('|').slice(1).join('|')===k.split('|').slice(1).join('|'))||k;(g[k2]=g[k2]||[]).push(s)});
+  const tbl=Object.entries(g).map(([k,a])=>{const p=a.map(x=>+x.price);const [c,prod,u]=k.split('|');return `<tr><td>${esc(prod)}<br><span class="note">${esc(CM[c]?.l||c)}</span></td><td>${fmtRp(Math.min(...p))}</td><td>${fmtRp(p.reduce((x,y)=>x+y,0)/p.length)}</td><td>${fmtRp(Math.max(...p))}</td><td>/${esc(u)}</td><td>${a.length}</td></tr>`}).join('');
+  $('#komprice').innerHTML=(tbl?`<p class="note">Dari catatan survei Anda di area ini:</p><div class="scroll"><table class="t"><tr><th>Produk</th><th>Min</th><th>Rata-rata</th><th>Maks</th><th>Satuan</th><th>n</th></tr>${tbl}</table></div>`:'<p class="note">Belum ada catatan harga di area ini. Gunakan "Catat survei" saat mengunjungi pasar.</p>')+
+   `<p class="note" style="margin-top:10px">Referensi harga resmi${S.region?' (pilih provinsi '+esc(S.region.pid)+')':''}:</p><ul class="note" style="padding-left:18px;margin:4px 0">${PRICE_LINKS.map(p=>`<li><a href="${p.u}" target="_blank" rel="noopener">${esc(p.l)}</a></li>`).join('')}</ul>`;
+}
+/* ---------- Skor REJEKI: tiga lensa ---------- */
+const sat=(x,k)=>1-Math.exp(-x/k);
+function oppIndex(){
+  const st=commStats(), A=Math.max(1,S.area)/100;
+  const nP=S.markets.filter(m=>m.kind==='pasar').length, nK=S.markets.length-nP;
+  const dens=(nP+0.3*nK)/A;
+  const nCom=Object.values(st).filter(s=>s.det>0).length;
+  // 1. Pasar fisik
+  const pasar=Math.round(100*(0.7*sat(dens,14)+0.3*sat(nCom,6)));
+  // 2. Offtaker
+  const nW=S.offs.reduce((s,o)=>s+(SPECIFIC_OT.has(o.ot)?1:GENERIC_OT.has(o.ot)?.25:.5),0);
+  const regC=S.region?.comm.length||0;
+  const offt=Math.round(100*(0.8*sat(nW,40)+0.2*Math.min(1,regC/7)));
+  // 3. Konsumen
+  const d=S.demand, P=S.pop?.total;
+  const bigW=S.cons.reduce((s,c)=>s+(CT[c.ct].big?CT[c.ct].w:0),0);
+  const dv=d?(d.food+3*d.hotel+0.5*d.school+2*d.health)/A:0;
+  const parts=[]; let konsumen=null;
+  if(P!=null||d){
+    const a=P!=null?sat(P,350000):null, b=sat(bigW,30), c=d?sat(dv,25):null;
+    const ws=[[a,.5],[b,.3],[c,.2]].filter(x=>x[0]!=null); const wsum=ws.reduce((s,x)=>s+x[1],0);
+    konsumen=Math.round(100*ws.reduce((s,x)=>s+x[0]*x[1],0)/wsum);
+  }
+  const lenses=[['Pasar fisik',pasar,.35],['Offtaker',offt,.3]]; if(konsumen!=null) lenses.push(['Konsumen',konsumen,.35]);
+  const tw=lenses.reduce((s,l)=>s+l[2],0); const total=Math.round(lenses.reduce((s,l)=>s+l[1]*l[2],0)/tw);
+  return {total,pasar,offt,konsumen,dens,nP,nK,nCom,nW,bigW,P,parts};
+}
+function verdictOf(x){return x>=70?'sangat kuat':x>=45?'cukup kuat':x>=25?'berkembang':'tipis'}
+function consMarket(){
+  if(!S.pop) return null; const P=S.pop.total;
+  return CONSUMPTION.map(c=>{const mo=c.wk*WK2MO*P; const price=+CFG.prices[c.id]||avgSurveyPrice(c)||0; const kg=c.kg?mo*c.kg:null; return {...c,mo,price,val:price?mo*price:null,kg}});
+}
+function avgSurveyPrice(c){
+  if(!S.center) return 0; const sv=LS.get('survey',[]).filter(s=>s.price&&s.comm===c.comm&&s.unit===c.u&&hav(S.center.lat,S.center.lng,s.lat,s.lng)<=(S.searchR||S.radius));
+  return sv.length?sv.reduce((a,b)=>a+ +b.price,0)/sv.length:0;
+}
+function insights(ix){
+  const out=[], st=commStats(), offBy={}; S.offs.forEach(o=>offBy[o.ot]=(offBy[o.ot]||0)+1);
+  const regC=S.region?.comm||[];
+  if(S.pop){const nPas=Math.max(1,ix.nP); out.push(`±${fmtBig(S.pop.total)} penduduk dalam jangkauan (${Math.round(S.pop.dense/Math.max(1,S.pop.total)*100)}% di permukiman padat) — rata-rata ${fmtBig(S.pop.total/nPas)} orang per pasar fisik${S.pop.total/nPas>40000?': pasar relatif sedikit untuk jumlah penduduknya, celah untuk pasar/kios baru atau layanan antar':''}.`)}
+  const big=S.cons.filter(c=>CT[c.ct].big); const sppg=big.filter(c=>c.ct==='sppg').length;
+  if(big.length) out.push(`${big.length} pembeli akhir besar tercatat${sppg?`, termasuk ${sppg} dapur SPPG/MBG`:''}: pasar B2B untuk sayur, beras, telur, ayam, dan ikan dengan pembelian rutin.`);
+  else if(S.demand?.school) out.push(`${fmtN(S.demand.school)} sekolah di area ini adalah sasaran program Makan Bergizi Gratis; dapur SPPG di sekitarnya (sering belum terpetakan) membeli bahan pangan harian. Cari "SPPG" di Google Maps sekitar titik ini.`);
+  regC.forEach(id=>{const o=OPP[id]; if(!o) return; const nOff=o.off.reduce((s,t)=>s+(offBy[t]||0),0); if(['sawit','karet','singkong'].includes(id)&&!nOff) out.push(`${CM[id].l} adalah komoditas unggulan wilayah, tetapi belum ada pabrik/pengolah terkait yang terpetakan di jangkauan ini: celah offtaker.`)});
+  const top=Object.entries(st).filter(([,s])=>s.det>0).sort((a,b)=>b[1].det-a[1].det).slice(0,3).map(([id])=>CM[id].l.toLowerCase());
+  if(top.length) out.push(`Komoditas paling banyak diperdagangkan: ${top.join(', ')}.`);
+  return out.slice(0,5);
+}
+function renderOpp(){
+  if(!S.scanned) return;
+  const ix=oppIndex(), st=commStats(), offBy={}; S.offs.forEach(o=>offBy[o.ot]=(offBy[o.ot]||0)+1);
+  const regC=S.region?.comm||[]; const topDet=Object.entries(st).filter(([,s])=>s.det>0).sort((a,b)=>b[1].det-a[1].det).slice(0,6).map(([id])=>id);
+  const PLANT=['sawit','karet','singkong','kopi','hutan'];
+  const mk=consMarket(); const volBy={}; (mk||[]).forEach(r=>{volBy[r.comm]=(volBy[r.comm]||[]).concat(r)});
+  const cards=[...new Set([...regC,...topDet])].map(id=>{
+    const o=OPP[id]; if(!o) return ''; const inReg=regC.includes(id), det=st[id]?.det||0, nOff=o.off.reduce((s,t)=>s+(offBy[t]||0),0);
+    let tag,why;
+    if(PLANT.includes(id)){ if(!nOff){tag='<span class="tag gap">Celah offtaker</span>';why=`${CM[id].l} adalah komoditas kebun/industri. Belum ada pabrik atau pengolah terkait yang tercatat di area ini: petani kemungkinan menjual jauh. Peluang: pengepul/ramp, pengolahan awal, atau jasa angkut.`}else{tag='<span class="tag">Offtaker tersedia</span>';why=`${nOff} pabrik/pengolah terkait tercatat. Peluang: memasok bahan baku lewat kemitraan, atau usaha pendukung.`} }
+    else if(inReg&&det<=1){tag='<span class="tag gap">Celah hilir</span>';why=`Wilayah ini kuat memproduksi ${CM[id].l.toLowerCase()}, tetapi hanya ${det} titik yang jelas memperdagangkannya. Peluang: agregator, pengolahan, atau saluran ke kota.`}
+    else if(inReg){tag='<span class="tag">Pasokan + pasar ada</span>';why=`Pasokan lokal kuat dan ${det} titik memperdagangkannya. Masuk sebagai pemasok rutin atau tambah nilai (sortir, kemasan, olahan).`}
+    else{tag='<span class="tag">Permintaan pasar</span>';why=`${det} titik memperdagangkannya, tetapi bukan komoditas unggulan wilayah: kemungkinan didatangkan dari luar. Peluang: substitusi pasokan lokal atau distributor.`}
+    const vol=(volBy[id]||[]).map(r=>`${esc(r.l)} ±${fmtBig(r.mo)} ${esc(r.u)}/bulan`).join(' · ');
+    return `<div class="opp"><h3>${esc(CM[id].l)} ${tag}</h3><p style="margin:6px 0">${esc(why)}</p>${vol?`<p class="note" style="margin:0 0 4px">Konsumsi rumah tangga di jangkauan: ${vol}</p>`:''}<ul>${o.ideas.map(i=>`<li>${esc(i)}</li>`).join('')}</ul><p class="note" style="margin-top:6px">Calon pembeli: ${esc(o.buyers)}.${o.off.length?` ${nOff} offtaker terkait di area.`:''} <button class="lnk" data-bizc="${id}">Cari pembeli ${esc(CM[id].l.toLowerCase())} →</button></p></div>`}).join('');
+  const L3=ix.konsumen;
+  $('#ringkas').innerHTML=`<div class="hero"><div class="big">${ix.total}</div><div><h2 style="font-size:24px">Potensi ${verdictOf(ix.total)}</h2><p class="note" style="margin:4px 0 0">Skor REJEKI 0–100 · ${S.mode==='time'?S.minutes+' mnt tempuh':S.radius+' km'} · luas ±${Math.round(S.area)} km²</p></div></div>
+    <div class="lens">
+      <button class="l1" data-goto="pasar"><span>Pasar fisik</span><b>${ix.pasar}</b><p>${ix.nP} pasar · ${ix.nK} pedagang/grosir · ${ix.nCom} komoditas terdeteksi</p></button>
+      <button class="l2" data-goto="off"><span>Offtaker</span><b>${ix.offt}</b><p>${S.offs.filter(o=>!SUPPLY_OT.has(o.ot)).length} pembeli/pengolah · ${S.offs.filter(o=>SUPPLY_OT.has(o.ot)).length} pemasok/mitra</p></button>
+      <button class="l3" data-goto="kon"><span>Konsumen</span><b>${L3??'–'}</b><p>${S.pop?'±'+fmtBig(S.pop.total)+' penduduk · ':''}${S.cons.filter(c=>CT[c.ct].big).length} pembeli besar</p></button>
+    </div>
+    <h2 class="sec">Temuan utama</h2>${insights(ix).map(t=>`<div class="insight">${esc(t)}</div>`).join('')||'<p class="note">Belum cukup data.</p>'}
+    <h2 class="sec">Peluang per komoditas</h2>${cards||'<p class="empty">Belum ada komoditas untuk dianalisis.</p>'}
+    <p class="note" style="margin-top:12px">Skor dan peluang adalah heuristik dari data peta, profil wilayah, dan data penduduk. Validasi harga, volume, dan pesaing di lapangan.</p>`;
+}
+function renderOff(){
+  if(!S.scanned) return;
+  const roleOf=o=>SUPPLY_OT.has(o.ot)?'sup':/^(logistik|pelabuhan)$/.test(o.ot)?'log':'buy';
+  const rc={buy:0,sup:0,log:0}; S.offs.forEach(o=>rc[roleOf(o)]++);
+  $('#offrole').innerHTML=[['','Semua ('+S.offs.length+')'],['buy','Pembeli / pengolah ('+rc.buy+')'],['sup','Pemasok & mitra ('+rc.sup+')'],['log','Logistik & pelabuhan ('+rc.log+')']].map(([k,l])=>`<button class="fchip" data-orole="${k}" aria-pressed="${S.f.orole===k}">${l}</button>`).join('');
+  const pool0=S.offs.filter(o=>!S.f.orole||roleOf(o)===S.f.orole);
+  const c={}; pool0.forEach(o=>c[o.ot]=(c[o.ot]||0)+1);
+  $('#offf').innerHTML=`<button class="fchip" data-ot="" aria-pressed="${!S.f.ot}">Semua jenis</button>`+OFF_TYPES.filter(o=>c[o.id]).map(o=>`<button class="fchip" data-ot="${o.id}" aria-pressed="${S.f.ot===o.id}">${esc(o.l)} (${c[o.id]})</button>`).join('');
+  const list=pool0.filter(o=>!S.f.ot||o.ot===S.f.ot);
+  const gq=[...new Set((S.region?.comm||[]).flatMap(id=>OPP[id]?.off||[]))].map(id=>OT[id].l).slice(0,5);
+  const gLinks=S.center?`<p class="note">Cari juga di Google Maps sekitar titik ini: ${[...gq,'Pengepul','Gudang'].map(q=>`<a href="https://www.google.com/maps/search/${encodeURIComponent(q)}/@${S.center.lat},${S.center.lng},12z" target="_blank" rel="noopener">${esc(q)}</a>`).join(' · ')}</p>`:'';
+  $('#offlist').innerHTML=gLinks+(list.length?list.slice(0,300).map(o=>`<article class="mk" id="o-${esc(o.id)}"><h3>${esc(o.name)}</h3>
+    <div class="meta">${esc(OT[o.ot].l)} · ${fmtKm(o.d)}${o.tt!=null?' · '+fmtMin(o.tt):''} · ${SRC_L[o.src]}${o.tags?.operator?' · '+esc(o.tags.operator):''}${o.tags?.product?' · produk: '+esc(o.tags.product):''}</div>
+    ${o.addr?`<div class="note">${esc(o.addr)}</div>`:''}<div class="chips" style="margin-top:4px">${commNames(o,1).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>${contactHtml(o)}${actsHtml(o,'o')}</article>`).join(''):'<p class="empty">Tidak ada offtaker/mitra tercatat di area ini.</p>');
+}
+/* ---------- Lensa konsumen ---------- */
+function renderCons(){
+  if(!S.scanned) return;
+  const P=S.pop, d=S.demand, A=Math.max(1,S.area);
+  let popHtml='';
+  if(P){
+    const keys=Object.keys(P.groups).map(Number).sort((a,b)=>a-b); let cum=0;
+    const unit=S.mode==='time'?'mnt':'km';
+    const rows=keys.map((k,i)=>{cum+=P.groups[k];return `<tr><td>${i?keys[i-1]:0}–${k} ${unit}</td><td class="num">${fmtN(P.groups[k])}</td><td class="num">${fmtN(cum)}</td></tr>`}).join('');
+    popHtml=`<div class="dem"><div><b>${fmtBig(P.total)}</b><span>penduduk dalam jangkauan (2025)</span></div><div><b>${fmtN(P.total/A)}</b><span>jiwa per km²</span></div><div><b>${Math.round(P.dense/Math.max(1,P.total)*100)}%</b><span>tinggal di permukiman padat (≥1.500/km²)</span></div><div><b>${fmtBig(P.total/Math.max(1,S.markets.filter(m=>m.kind==='pasar').length))}</b><span>penduduk per pasar fisik</span></div></div>
+      <details class="fold"><summary>Penduduk per pita ${S.mode==='time'?'waktu tempuh':'jarak'}</summary><div class="scroll"><table class="t"><tr><th>Pita</th><th class="num">Penduduk</th><th class="num">Kumulatif</th></tr>${rows}</table></div></details>`;
+  } else popHtml=`<p class="note">${CFG.usePop?'Data penduduk tidak tersedia untuk titik ini.':'Estimasi penduduk dimatikan di tab Atur.'}</p>`;
+  const mk=consMarket();
+  let mkHtml='';
+  if(mk){
+    const tot=mk.reduce((s,r)=>s+(r.val||0),0);
+    mkHtml=`<h2 class="sec">Ukuran pasar konsumen rumah tangga</h2>
+      <p class="note">Penduduk × konsumsi per kapita (BPS Susenas 2024). Isi harga per satuan untuk menghitung nilai pasar; harga survei Anda di area ini dipakai otomatis bila ada.</p>
+      <div class="scroll"><table class="t" id="mktbl"><tr><th>Komoditas</th><th class="num">Volume / bulan</th><th class="num">Harga (Rp/satuan)</th><th class="num">Nilai / bulan</th></tr>
+      ${mk.map(r=>`<tr><td>${esc(r.l)}<br><span class="note">${(r.wk*WK2MO).toLocaleString('id-ID',{maximumFractionDigits:2})} ${esc(r.u)}/kapita/bulan</span></td><td class="num">${fmtBig(r.mo)} ${esc(r.u)}${r.kg?`<br><span class="note">±${fmtBig(r.kg/1000)} ton</span>`:r.u==='kg'?`<br><span class="note">±${fmtBig(r.mo/1000)} ton</span>`:''}</td><td class="num"><input type="number" inputmode="numeric" min="0" step="100" data-price="${r.id}" value="${r.price?Math.round(r.price):''}" placeholder="isi" aria-label="Harga ${esc(r.l)} per ${esc(r.u)}"></td><td class="num">${r.val?fmtRpBig(r.val):'–'}</td></tr>`).join('')}
+      <tr><th>Total yang berharga</th><th></th><th></th><th class="num">${tot?fmtRpBig(tot):'–'}</th></tr></table></div>
+      <p class="note">Merebut 1% pasar ini = ${tot?fmtRpBig(tot*0.01)+' per bulan':'isi harga dulu'}. Belum termasuk makan di luar rumah (restoran, katering, MBG) dan pembeli dari luar jangkauan. Sumber: ${CONS_SRC.map(s=>`<a href="${s.u}" target="_blank" rel="noopener">${esc(s.l)}</a>`).join('; ')}.</p>`;
+  }
+  const demHtml=d?`<h2 class="sec">Sinyal permintaan (OpenStreetMap)</h2><div class="dem">
+    <div><b>${fmtN(d.food)}</b><span>restoran, kafe, warung makan</span></div><div><b>${fmtN(d.hotel)}</b><span>hotel & penginapan</span></div>
+    <div><b>${fmtN(d.school)}</b><span>sekolah (sasaran MBG)</span></div><div><b>${fmtN(d.uni)}</b><span>kampus</span></div>
+    <div><b>${fmtN(d.health)}</b><span>RS, klinik, praktik</span></div><div><b>${fmtN(d.shop)}</b><span>minimarket, toko, kios</span></div>
+    <div><b>${fmtN(d.ibadah)}</b><span>tempat ibadah (proksi permukiman)</span></div><div><b>${fmtN(d.place)}</b><span>desa / kelurahan / dusun</span></div></div>
+    <p class="note">Data OSM sering di bawah angka sebenarnya, terutama di luar kota besar.</p>`:'';
+  const gq=['SPPG','Katering','Hotel','Rumah makan','Pesantren','Rumah sakit'];
+  const gLinks=S.center?`<p class="note">Lengkapi lewat Google Maps sekitar titik ini: ${gq.map(q=>`<a href="https://www.google.com/maps/search/${encodeURIComponent(q)}/@${S.center.lat},${S.center.lng},13z" target="_blank" rel="noopener">${esc(q)}</a>`).join(' · ')}</p>`:'';
+  $('#konout').innerHTML=`<h2 class="sec">Penduduk dalam jangkauan</h2>${popHtml}${mkHtml}${demHtml}
+    <h2 class="sec">Pembeli akhir & institusi</h2><p class="note">Konsumen yang membeli bahan pangan rutin dalam jumlah besar. Restoran dan bakery hanya dicantumkan dalam ${Math.min(S.searchR||S.radius,8)} km pertama.</p>${gLinks}
+    <div class="filters" id="ctf"></div><div id="conslist"></div>`;
+  renderConsList();
+}
+function renderConsList(){
+  const el=$('#conslist'); if(!el||!S.scanned) return;
+  const c={}; S.cons.forEach(x=>c[x.ct]=(c[x.ct]||0)+1);
+  $('#ctf').innerHTML=`<button class="fchip" data-ct="" aria-pressed="${!S.f.ct}">Semua (${S.cons.length})</button>`+CONS_TYPES.filter(t=>c[t.id]).map(t=>`<button class="fchip" data-ct="${t.id}" aria-pressed="${S.f.ct===t.id}">${esc(t.l)} (${c[t.id]})</button>`).join('');
+  const list=S.cons.filter(x=>!S.f.ct||x.ct===S.f.ct);
+  el.innerHTML=list.length?list.slice(0,250).map(x=>{const t=x.tags||{};const extra=[t.stars?`★${esc(t.stars)}`:'',x.beds?esc(x.beds)+' tempat tidur':'',x.rooms?esc(x.rooms)+' kamar':'',t.cuisine?esc(t.cuisine.replace(/;/g,', ')):'',t.operator?esc(t.operator):''].filter(Boolean).join(' · ');
+    return `<article class="mk" id="n-${esc(x.id)}"><h3>${esc(x.name)}</h3><div class="meta">${esc(CT[x.ct].l)} · ${fmtKm(x.d)}${x.tt!=null?' · '+fmtMin(x.tt):''} · ${(x.srcs||[x.src]).map(s=>SRC_L[s]).join(' + ')}${extra?' · '+extra:''}</div>${x.addr?`<div class="note">${esc(x.addr)}</div>`:''}<div class="chips" style="margin-top:4px">${CT[x.ct].big?'<span class="chip gold">Pembeli besar</span>':''}${(CT[x.ct].c||[]).slice(0,6).map(id=>`<span class="chip t1">${esc(CM[id].l)}</span>`).join('')}</div>${contactHtml(x)}${actsHtml(x,'n')}</article>`}).join('')+(list.length>250?`<p class="note">Menampilkan 250 dari ${list.length}.</p>`:''):'<p class="empty">Belum ada pembeli akhir besar terpetakan. Gunakan tautan Google Maps di atas untuk melengkapi.</p>';
+}
+function renderKpi(){
+  const nP=S.markets.filter(m=>m.kind==='pasar').length;
+  $('#k0').textContent=S.scanned?oppIndex().total:'–'; $('#k1').textContent=S.markets.length; $('#k3').textContent=S.offs.length; $('#k4').textContent=S.pop?fmtBig(S.pop.total):'–';
+}
+function renderRegion(){
+  $('#reglist').innerHTML=REGIONS.map(r=>`<div class="reg ${S.region===r?'on':''}"><h3>${esc(r.name)}</h3><span class="note">${esc(r.prov_l)}${S.region===r?' · sedang diamati':''}</span>
+    <div class="chips" style="margin-top:6px">${r.comm.map(id=>`<span class="chip">${esc(CM[id].l)}</span>`).join('')}</div>
+    <dl>${Object.entries(r.detail).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <div class="acts"><button class="btn sm" type="button" data-go="${r.center.join(',')}">Amati wilayah ini</button></div></div>`).join('')+
+    `<p class="note" style="margin-top:14px">Sumber: Bappeda Kotawaringin Barat (Kajian Produk Unggulan 2023), Bapperida Kotawaringin Timur (2024), BPS Kotim (2024), Perda Kalbar No. 1/2017, kajian komoditas kelapa Ketapang. Profil Jawa indikatif.</p>`;
+}
+
+/* ---------- cocokkan bisnis ---------- */
+function bizTargets(role,comm,kw){
+  const kre=kw?new RegExp(kw.trim().split(/\s*,\s*|\s+/).filter(Boolean).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'i'):null;
+  const R=S.searchR||S.radius; const out=[];
+  const fit=(p)=>{let f=p.comm?.[comm]>=2?1:p.comm?.[comm]===1?.45:0;if(kre&&kre.test(p.name+' '+(p.alt||'')))f=Math.max(f,1.1);return f};
+  const decay=p=>p.tt!=null?Math.exp(-p.tt/(S.mode==='time'?S.minutes*60:Math.max(900,R*120))):Math.exp(-p.d/(R*0.7));
+  S.markets.forEach(m=>{const f=fit(m);if(!f)return;let w=TYPE_DEF[m.type].w;if(role==='beli'&&(m.type==='grosir'||m.type==='induk'))w*=1.25;if(role==='jual'&&m.kind!=='pasar'&&m.type!=='grosir')w*=.7;out.push({p:m,k:'m',s:f*w*decay(m),why:role==='jual'?`${TYPE_DEF[m.type].l} yang memperdagangkan ${CM[comm].l.toLowerCase()}`:`Sumber pasokan: ${TYPE_DEF[m.type].l}`})});
+  S.offs.forEach(o=>{let f=o.comm?.[comm]>=2?1:0;if(kre&&kre.test(o.name+' '+(o.alt||'')))f=1.1;const rel=(OPP[comm]?.off||[]).includes(o.ot);
+    if(GENERIC_OT.has(o.ot)&&!f) return;
+    if(role==='jual'){if(SUPPLY_OT.has(o.ot)&&comm!=='saprotan')return;if(rel&&SPECIFIC_OT.has(o.ot))f=Math.max(f,1);else if(rel)f=Math.max(f,.35)}
+    else if(role==='beli'){if(SUPPLY_OT.has(o.ot)||o.ot==='koperasi'||o.ot==='gudang')f=Math.max(f*1.1,f?1:0);if(o.ot==='peternakan'&&/ternak|ayam|sapi|kambing|ikan|tambak|kolam/i.test(o.name)&&['unggas','daging','ikan'].includes(comm))f=Math.max(f,1)}
+    if(!f)return; out.push({p:o,k:'o',s:f*1.1*decay(o),why:`${OT[o.ot].l}${rel?' — pembeli/pengolah alami komoditas ini':''}`})});
+  if(role==='jual'&&$('#bcons')?.checked!==false) S.cons.forEach(c=>{const t=CT[c.ct];let f=(t.c||[]).includes(comm)?(t.big?1:.5):0;if(kre&&kre.test(c.name))f=Math.max(f,1.1);if(!f)return;
+    out.push({p:c,k:'n',s:f*t.w*.75*decay(c),why:`${t.l} — pembeli akhir${t.big?' volume besar':''}`})});
+  out.sort((a,b)=>b.s-a.s); const mx=out[0]?.s||1; out.forEach(x=>x.score=Math.round(x.s/mx*100));
+  return out;
+}
+function runBiz(){
+  const role=$('#brole').value, comm=$('#bcomm').value, kw=$('#bkw').value;
+  CFG.biz={role,comm,kw,cons:$('#bcons').checked}; saveCfg(); S.biz=CFG.biz;
+  if(!S.scanned){$('#bizout').innerHTML='<p class="empty">Pindai area dulu.</p>';return}
+  if(role==='buka'){renderBuka(comm);return}
+  const t=bizTargets(role,comm,kw); S.bizList=t;
+  $('#bizout').innerHTML=`<h2 class="sec">${t.length} prospek ${role==='jual'?'pembeli':'pemasok'} untuk ${esc(CM[comm].l.toLowerCase())}</h2><p class="note">Skor = kecocokan komoditas × bobot jenis tempat × kedekatan${t.some(x=>x.p.tt!=null)?' (waktu tempuh nyata)':''}. Hubungi yang berskor tinggi lebih dulu.</p>`+
+   (t.length?t.slice(0,60).map((x,i)=>`<article class="mk"><h3>${i+1}. ${esc(x.p.name)}</h3><div class="meta">${esc(x.why)} · ${fmtKm(x.p.d)}${x.p.tt!=null?' · '+fmtMin(x.p.tt):''}</div><div class="sbar"><i style="width:${x.score}%"></i></div><span class="note">Skor ${x.score}</span>${contactHtml(x.p)}${actsHtml(x.p,x.k)}</article>`).join(''):'<p class="empty">Belum ada prospek terdeteksi. Perbesar jangkauan atau ganti kata kunci.</p>');
+}
+function renderBuka(comm){
+  const st=commStats()[comm]; const regSup=(S.region?.comm||[]).includes(comm); const relOff=S.offs.filter(o=>(OPP[comm]?.off||[]).includes(o.ot)).length;
+  const sup=S.offs.filter(o=>SUPPLY_OT.has(o.ot)&&o.comm?.[comm]).length+(regSup?3:0);
+  const comp=S.markets.filter(m=>m.kind!=='pasar'&&m.comm[comm]>=2).length;
+  const d=S.demand; const bigC=S.cons.filter(c=>(CT[c.ct].c||[]).includes(comm)).reduce((s,c)=>s+CT[c.ct].w,0);
+  const popF=S.pop?sat(S.pop.total,300000)*40:0;
+  const demand=st.det+st.est*.4+bigC*.6+popF/8+(d&&['sayur','ikan','daging','unggas','bumbu','beras','olahan'].includes(comm)?(d.food+d.school*.5)/10:0);
+  const rows=[['Permintaan (titik jual, penduduk, konsumen besar)',Math.min(100,demand*8)],['Pasokan bahan (wilayah + pemasok)',Math.min(100,sup*15)],['Offtaker / pembeli besar',Math.min(100,relOff*20)],['Tekanan pesaing (makin rendah makin baik)',Math.min(100,comp*12)]];
+  const fitScore=Math.round(rows[0][1]*.35+rows[1][1]*.25+rows[2][1]*.25+(100-rows[3][1])*.15);
+  $('#bizout').innerHTML=`<h2 class="sec">Kecocokan lokasi untuk usaha ${esc(CM[comm].l.toLowerCase())}: ${fitScore}/100</h2>
+   ${rows.map(([l,v])=>`<div class="row"><span>${esc(l)}</span><div class="track"><i style="width:${v}%"></i></div><span class="num">${Math.round(v)}</span></div>`).join('')}
+   <ul class="note" style="padding-left:18px">${(OPP[comm]?.ideas||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul>
+   <p class="note">Bandingkan beberapa titik: simpan titik ini di tab Simpan &amp; atur, lalu pindai titik lain.</p>`;
+}
+
+/* ---------- rute ---------- */
+function findPlace(kind,id){return (kind==='o'?S.offs:kind==='n'?S.cons:S.markets).find(p=>p.id===id)||S.route.find(r=>r.id===id)}
+function toggleRoute(kind,id){
+  const i=S.route.findIndex(r=>r.id===id);
+  if(i>=0) S.route.splice(i,1); else { if(S.route.length>=11){status('Rute maksimal 11 titik.',true);return} const p=findPlace(kind,id); if(!p)return; S.route.push({id:p.id,name:p.name,lat:p.lat,lng:p.lng,phone:p.phone||''}) }
+  S.trip=null; routeL.clearLayers(); LS.set('route',S.route); renderRoute(); renderList(); renderOff(); renderConsList(); if(S.bizList)runBiz();
+}
+function renderRoute(){
+  $('#rcnt').textContent=S.route.length;
+  const order=S.trip?S.trip.order:S.route.map((_,i)=>i);
+  $('#stops').innerHTML=S.route.length?order.map((idx,n)=>{const r=S.route[idx];return `<div class="stop"><span class="pr" style="display:grid">${n+1}</span><span><strong>${esc(r.name)}</strong>${S.trip?`<br><span class="note">${fmtMin(S.trip.legs[n]?.duration)} · ${fmtKm((S.trip.legs[n]?.distance||0)/1000)} dari titik sebelumnya</span>`:''}</span><button class="btn sm" data-rdel="${esc(r.id)}" type="button">Hapus</button></div>`}).join(''):'<p class="empty">Belum ada titik di rute.</p>';
+}
+async function optimizeRoute(){
+  if(!S.center){status('Pilih titik pusat dulu.',true);return} if(!S.route.length){status('Tambahkan titik ke rute dulu.',true);return}
+  if(!CFG.mbToken){status('Optimasi rute butuh token Mapbox.',true);return}
+  const rt=$('#rt').checked; const coords=[[S.center.lng,S.center.lat],...S.route.map(r=>[r.lng,r.lat])].map(c=>c[0].toFixed(5)+','+c[1].toFixed(5)).join(';');
+  $('#rout').innerHTML='<p class="note">Mengoptimalkan…</p>';
+  try{
+    const j=await (await fetch(`https://api.mapbox.com/optimized-trips/v1/mapbox/driving/${coords}?source=first&roundtrip=${rt}${rt?'':'&destination=last'}&geometries=geojson&overview=full&access_token=${CFG.mbToken}`)).json();
+    if(j.code!=='Ok') throw new Error(j.message||j.code);
+    const wp=j.waypoints.map((w,i)=>({i,pos:w.waypoint_index})).filter(w=>w.i>0).sort((a,b)=>a.pos-b.pos).map(w=>w.i-1);
+    const trip=j.trips[0]; S.trip={order:wp,legs:trip.legs,dur:trip.duration,dist:trip.distance};
+    routeL.clearLayers(); L.geoJSON(trip.geometry,{style:{color:'#14161a',weight:4,opacity:.8}}).addTo(routeL);
+    wp.forEach((idx,n)=>{const r=S.route[idx];L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:`<span class="pr">${n+1}</span>`,iconSize:[22,22]})}).bindTooltip(r.name).addTo(routeL)});
+    try{map.fitBounds(L.featureGroup(routeL.getLayers()).getBounds(),{padding:[30,30]})}catch(e){}
+    const ord=wp.map(i=>S.route[i]); const gm=`https://www.google.com/maps/dir/?api=1&origin=${S.center.lat},${S.center.lng}&destination=${rt?S.center.lat+','+S.center.lng:ord[ord.length-1].lat+','+ord[ord.length-1].lng}&waypoints=${(rt?ord:ord.slice(0,-1)).slice(0,9).map(r=>r.lat+','+r.lng).join('|')}&travelmode=driving`;
+    $('#rout').innerHTML=`<div class="dem"><div><b>${Math.round(trip.duration/60)} mnt</b><span>total waktu berkendara</span></div><div><b>${(trip.distance/1000).toFixed(1)} km</b><span>total jarak</span></div><div><b>${S.route.length}</b><span>titik kunjungan</span></div></div><div class="bar"><a class="btn" href="${gm}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Buka navigasi di Google Maps</a></div><p class="note">Belum termasuk waktu berhenti di tiap pasar. Google Maps menerima maksimal 9 titik antara.</p>`;
+    renderRoute();
+  }catch(e){$('#rout').innerHTML=`<p class="note" style="color:var(--brick)">Gagal mengoptimalkan: ${esc(e.message||e)}</p>`}
+}
+
+/* ---------- survei ---------- */
+let surveyTarget=null;
+function openSurvey(kind,id){
+  const p=kind==='c'?{id:'pt'+Date.now(),name:S.label||'Titik',lat:S.center.lat,lng:S.center.lng}:findPlace(kind,id); if(!p) return;
+  surveyTarget=p; $('#splace').textContent=p.name+' · '+p.lat.toFixed(4)+', '+p.lng.toFixed(4);
+  const pc=Object.entries(p.comm||{}).sort((a,b)=>b[1]-a[1])[0]?.[0];
+  const lastC=LS.get('lastSurveyComm','');$('#sc').value=lastC||pc||'sayur'; ['sp','sh','sk','sn'].forEach(i=>$('#'+i).value=''); $('#sdlg').showModal(); setTimeout(()=>$('#sp').focus(),50);
+}
+function saveSurvey(){
+  const p=surveyTarget; if(!p) return;
+  const rec={id:'s'+Date.now(),pid:p.id,place:p.name,lat:p.lat,lng:p.lng,at:new Date().toISOString(),date:new Date().toLocaleDateString('id-ID'),comm:$('#sc').value,product:$('#sp').value.trim(),price:$('#sh').value?+$('#sh').value:'',unit:$('#su').value,avail:$('#sa').value,contact:$('#sk').value.trim(),note:$('#sn').value.trim()};
+  LS.set('lastSurveyComm',rec.comm); const a=LS.get('survey',[]); a.unshift(rec); LS.set('survey',a); renderSurvey(); renderList(); renderPrice(); status('Catatan survei disimpan.');
+}
+function renderSurvey(){
+  const a=LS.get('survey',[]); $('#scnt').textContent=a.length;
+  const g={}; a.filter(s=>s.price).forEach(s=>{const k=s.comm+'|'+s.product.toLowerCase().trim()+'|'+s.unit;const k2=Object.keys(g).find(x=>x.split('|').slice(1).join('|')===k.split('|').slice(1).join('|'))||k;(g[k2]=g[k2]||[]).push(s)});
+  $('#sstats').innerHTML=Object.keys(g).length?`<div class="scroll"><table class="t"><tr><th>Produk</th><th>Termurah</th><th>Rata-rata</th><th>Termahal</th><th>Selisih</th></tr>${Object.entries(g).map(([k,arr])=>{const [c,prod,u]=k.split('|');const s=arr.slice().sort((x,y)=>x.price-y.price);const lo=s[0],hi=s[s.length-1];const avg=s.reduce((x,y)=>x+ +y.price,0)/s.length;return `<tr><td>${esc(prod)} /${esc(u)}<br><span class="note">${esc(CM[c]?.l||c)} · ${s.length} catatan</span></td><td>${fmtRp(lo.price)}<br><span class="note">${esc(lo.place)}</span></td><td>${fmtRp(avg)}</td><td>${fmtRp(hi.price)}<br><span class="note">${esc(hi.place)}</span></td><td>${s.length>1?Math.round((hi.price-lo.price)/lo.price*100)+'%':'-'}</td></tr>`}).join('')}</table></div><p class="note">Selisih harga besar antar pasar = peluang arbitrase/distribusi.</p>`:'<p class="note">Belum ada harga tercatat.</p>';
+  $('#slist').innerHTML=a.length?`<div class="scroll"><table class="t"><tr><th>Tanggal</th><th>Tempat</th><th>Produk</th><th>Harga</th><th>Stok</th><th>Catatan</th><th></th></tr>${a.map(s=>`<tr><td>${esc(s.date)}</td><td>${esc(s.place)}</td><td>${esc(s.product)}<br><span class="note">${esc(CM[s.comm]?.l||s.comm)}</span></td><td>${fmtRp(s.price)}/${esc(s.unit)}</td><td>${esc(s.avail)}</td><td>${esc(s.note)}${s.contact?'<br><span class="note">'+esc(s.contact)+'</span>':''}</td><td><button class="btn sm" data-sdel="${esc(s.id)}" type="button">Hapus</button></td></tr>`).join('')}</table></div>`:'<p class="empty">Belum ada catatan.</p>';
+}
+
+/* ---------- Google Places ---------- */
+let gReady=null;
+function loadGoogle(){
+  if(gReady) return gReady; if(!CFG.gkey) return Promise.reject(new Error('Kunci API Google belum diisi.'));
+  gReady=new Promise((res,rej)=>{ if(window.google?.maps?.importLibrary) return res(); window.__gmInit=()=>res();
+    const s=document.createElement('script'); s.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(CFG.gkey)}&v=weekly&loading=async&language=id&region=ID&callback=__gmInit`;
+    s.onerror=()=>{gReady=null;rej(new Error('Gagal memuat Google Maps JS.'))}; document.head.appendChild(s) });
+  return gReady;
+}
+const analyze=texts=>{const h={};texts.forEach(t=>COMM.forEach(c=>{const m=t.match(new RegExp(c.re.source,'gi'));if(m)h[c.id]=(h[c.id]||0)+m.length}));return h};
+async function readReviews(id,btn){
+  const m=S.markets.find(x=>x.id===id); if(!m) return; btn.disabled=true; btn.textContent='Membaca…';
+  try{ await loadGoogle(); const {Place}=await google.maps.importLibrary('places');
+    const {places}=await Place.searchByText({textQuery:m.name,fields:['displayName','rating','userRatingCount','reviews','location','googleMapsURI','primaryTypeDisplayName','nationalPhoneNumber'],locationBias:{center:{lat:m.lat,lng:m.lng},radius:800},maxResultCount:1,language:'id'});
+    const p=places?.[0]; if(!p) throw new Error('Tempat tidak ditemukan di Google.');
+    const texts=(p.reviews||[]).map(r=>typeof r.text==='string'?r.text:(r.text?.text||'')).filter(Boolean); texts.push(p.displayName||'',p.primaryTypeDisplayName||'');
+    const rv={n:(p.reviews||[]).length,hits:analyze(texts)}; S.reviews[m.name]=rv; m.review=rv; m.g={rating:p.rating,count:p.userRatingCount}; if(!m.phone&&p.nationalPhoneNumber)m.phone=p.nationalPhoneNumber;
+    inferComm(m); renderList(); renderKom(); renderOpp(); renderKpi(); focusCard('c-'+m.id);
+  }catch(e){btn.disabled=false;btn.textContent='Baca ulasan Google';status('Google: '+(e.message||e),true)}
+}
+async function googleScan(){
+  if(!S.center){$('#gstat').textContent='Pilih titik dulu.';return} $('#gstat').textContent='Memindai Google Places…';
+  try{ await loadGoogle(); const {Place}=await google.maps.importLibrary('places'); const radius=Math.min(50000,(S.searchR||S.radius)*1000); const found=[];
+    for(const types of [['market'],['supermarket','grocery_store'],['wholesaler']]){ try{const {places}=await Place.searchNearby({fields:['id','displayName','location','rating','userRatingCount','primaryType','nationalPhoneNumber'],locationRestriction:{center:S.center,radius},includedTypes:types,maxResultCount:20,language:'id'});(places||[]).forEach(p=>found.push(p))}catch(e){} }
+    S.gplaces=found.map(p=>{const name=p.displayName||'Tempat',pt=p.primaryType||'';const type=pt==='wholesaler'?'grosir':/supermarket|grocery/.test(pt)&&!/pasar/i.test(name)?'modern':marketType({},name);return {id:'g'+p.id,name,lat:p.location.lat(),lng:p.location.lng(),type,kind:type==='modern'||type==='grosir'?'pedagang':'pasar',src:'google',tags:{},phone:p.nationalPhoneNumber||'',g:{rating:p.rating,count:p.userRatingCount}}});
+    $('#gstat').textContent=`${S.gplaces.length} tempat dari Google digabungkan.`; scan();
+  }catch(e){$('#gstat').textContent='Google: '+(e.message||e)}
+}
+
+/* ---------- AI ---------- */
+function scanSummary(){
+  const st=commStats(), ix=oppIndex();
+  return {lokasi:{nama:S.label,admin:S.admin,lat:+S.center.lat.toFixed(5),lng:+S.center.lng.toFixed(5),wilayah:S.region?.name,komoditas_unggulan_wilayah:S.region?.comm.map(id=>CM[id].l),catatan_wilayah:S.region?.detail},
+    jangkauan:S.mode==='time'?`${S.minutes} menit ${S.profile}`:`${S.radius} km`, luas_km2:Math.round(S.area), hari:`${HARI} ${TODAY_PAS}`,
+    skor_rejeki:{total:ix.total,pasar_fisik:ix.pasar,offtaker:ix.offt,konsumen:ix.konsumen},
+    jumlah:{pasar:ix.nP,pedagang_grosir:ix.nK,offtaker_mitra:S.offs.length,konsumen_besar:S.cons.filter(c=>CT[c.ct].big).length}, sinyal_permintaan:S.demand,
+    penduduk:S.pop?{total:Math.round(S.pop.total),persen_padat:Math.round(S.pop.dense/Math.max(1,S.pop.total)*100),per_pita:Object.fromEntries(Object.entries(S.pop.groups).map(([k,v])=>[k,Math.round(v)])),sumber:S.pop.src}:null,
+    pasar_konsumen_bulanan:(consMarket()||[]).map(r=>({komoditas:r.l,volume:Math.round(r.mo),satuan:r.u,harga_input:r.price||undefined,nilai_rp:r.val?Math.round(r.val):undefined})),
+    konsumen_besar:S.cons.filter(c=>CT[c.ct].big).slice(0,40).map(c=>({nama:c.name,jenis:CT[c.ct].l,jarak_km:+c.d.toFixed(1),telepon:c.phone?'ada':undefined})),
+    komoditas:Object.fromEntries(Object.entries(st).filter(([,s])=>s.det||s.est||s.off).map(([id,s])=>[CM[id].l,{terdeteksi:s.det,perkiraan:s.est,offtaker_terkait:s.off}])),
+    pasar:S.markets.slice(0,45).map(m=>({nama:m.name,jenis:TYPE_DEF[m.type].l,jarak_km:+m.d.toFixed(1),tempuh_mnt:m.tt!=null?Math.round(m.tt/60):undefined,komoditas:commNames(m,2)})),
+    offtaker:S.offs.slice(0,45).map(o=>({nama:o.name,jenis:OT[o.ot].l,jarak_km:+o.d.toFixed(1),telepon:o.phone?'ada':undefined})),
+    survei_harga:LS.get('survey',[]).filter(s=>hav(S.center.lat,S.center.lng,s.lat,s.lng)<=(S.searchR||S.radius)).slice(0,40).map(s=>({tempat:s.place,produk:s.product,harga:s.price,satuan:s.unit,stok:s.avail,catatan:s.note})),
+    profil_usaha:CFG.biz?{tujuan:{jual:'menjual komoditas',beli:'mencari pasokan',buka:'membuka usaha'}[CFG.biz.role],komoditas:CM[CFG.biz.comm]?.l,kata_kunci:CFG.biz.kw}:null};
+}
+async function runAI(){
+  if(!S.scanned){status('Pindai area dulu.',true);return} if(!CFG.akey){$('#aiout').innerHTML='<p class="note" style="color:var(--brick)">Isi kunci API Anthropic di tab Simpan &amp; atur.</p>';return}
+  const btn=$('#aibtn'); btn.disabled=true; btn.textContent='Menganalisis…'; $('#aiout').innerHTML='<p class="note">Claude sedang membaca data area ini…</p>';
+  const prompt=`Anda analis pengembangan pasar dan komoditas untuk wirausaha di Indonesia. Berikut data observasi REJEKI di sekitar satu titik dalam tiga lensa: (1) pasar fisik, (2) offtaker/pembeli volume besar dan mitra pemasok, (3) pasar konsumen (penduduk WorldPop 2025, estimasi konsumsi rumah tangga BPS Susenas 2024, dan pembeli akhir besar seperti dapur SPPG, katering, hotel, RS). Sumber: OpenStreetMap/Mapbox, profil wilayah, survei lapangan pengguna. Data peta bisa tidak lengkap; sebutkan bila sebuah kesimpulan lemah.
+
+DATA (JSON):
+${JSON.stringify(scanSummary())}
+
+${$('#aiq').value.trim()?'PERTANYAAN PENGGUNA: '+$('#aiq').value.trim()+'\n\n':''}Tulis dalam Bahasa Indonesia, ringkas dan praktis, dengan bagian:
+1. Gambaran area per lensa: pasar fisik, offtaker, konsumen (3-5 kalimat total, sebut tempat kunci dan ukuran pasar konsumen).
+2. Tiga sampai lima peluang usaha paling menjanjikan, masing-masing: alasan berbasis data, calon pembeli/offtaker konkret dari daftar, kisaran skala modal (kecil/menengah/besar), dan risiko utama.
+3. Rantai pasok: dari mana pasokan, ke mana dijual, celah yang terlihat.
+4. Rencana validasi lapangan 7 hari (siapa dihubungi, apa ditanyakan, harga apa dicatat).
+5. Data yang perlu dilengkapi.
+Jangan mengarang angka harga; bila tidak ada data harga, sarankan cara mendapatkannya.`;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':CFG.akey,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:CFG.amodel,max_tokens:4000,messages:[{role:'user',content:prompt}]})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error?.message||('HTTP '+r.status));
+    const txt=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');
+    S.aiText=txt; $('#aiout').innerHTML=window.marked&&window.DOMPurify?DOMPurify.sanitize(marked.parse(txt)):`<pre style="white-space:pre-wrap">${esc(txt)}</pre>`;
+  }catch(e){$('#aiout').innerHTML=`<p class="note" style="color:var(--brick)">Gagal: ${esc(e.message||e)}</p>`}
+  finally{btn.disabled=false;btn.textContent='Analisis dengan AI'}
+}
+
+/* ---------- laporan cetak ---------- */
+function printReport(){
+  if(!S.scanned){status('Pindai area dulu.',true);return}
+  const ix=oppIndex(), st=commStats();
+  const top=Object.entries(st).filter(([,s])=>s.det).sort((a,b)=>b[1].det-a[1].det).slice(0,10);
+  $('#report').innerHTML=`<h1 style="font-size:28px">REJEKI — Laporan observasi pasar</h1><p>${esc(S.label)} · ${S.center.lat.toFixed(5)}, ${S.center.lng.toFixed(5)} · ${S.mode==='time'?S.minutes+' menit tempuh':S.radius+' km'} · ${new Date().toLocaleDateString('id-ID',{dateStyle:'long'})}</p>
+   <p><b>Skor REJEKI ${ix.total}/100</b> (pasar fisik ${ix.pasar} · offtaker ${ix.offt} · konsumen ${ix.konsumen??'–'}) · ${ix.nP} pasar · ${ix.nK} pedagang/grosir · ${S.offs.length} offtaker & mitra · ${S.cons.length} konsumen besar${S.pop?' · ±'+fmtN(S.pop.total)+' penduduk':''}${S.region?' · profil '+esc(S.region.name):''}</p>
+   ${S.demand?`<p>Sinyal permintaan: ${S.demand.food} restoran/kafe, ${S.demand.hotel} hotel, ${S.demand.school} sekolah, ${S.demand.health} fasilitas kesehatan, ${S.demand.place} desa/permukiman.</p>`:''}
+   <h2>Komoditas terdeteksi</h2><p>${top.map(([id,s])=>esc(CM[id].l)+' ('+s.det+')').join(', ')||'-'}</p>
+   ${S.aiText?`<h2>Analisis AI</h2><div>${window.DOMPurify?DOMPurify.sanitize(marked.parse(S.aiText)):esc(S.aiText)}</div>`:''}
+   <h2>Pasar (${S.markets.length})</h2><table class="t"><tr><th>Nama</th><th>Jenis</th><th>Jarak</th><th>Komoditas</th><th>Kontak</th></tr>${S.markets.slice(0,80).map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(TYPE_DEF[m.type].l)}</td><td>${fmtKm(m.d)}${m.tt!=null?' / '+fmtMin(m.tt):''}</td><td>${commNames(m,2).map(esc).join(', ')}</td><td>${esc(m.phone||'')}</td></tr>`).join('')}</table>
+   ${consMarket()?`<h2>Pasar konsumen rumah tangga per bulan</h2><table class="t"><tr><th>Komoditas</th><th>Volume</th><th>Nilai</th></tr>${consMarket().map(r=>`<tr><td>${esc(r.l)}</td><td>${fmtN(r.mo)} ${esc(r.u)}</td><td>${r.val?fmtRpBig(r.val):'-'}</td></tr>`).join('')}</table>`:''}
+   <h2>Konsumen besar (${S.cons.filter(c=>CT[c.ct].big).length})</h2><table class="t"><tr><th>Nama</th><th>Jenis</th><th>Jarak</th><th>Kontak</th></tr>${S.cons.filter(c=>CT[c.ct].big).slice(0,60).map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(CT[c.ct].l)}</td><td>${fmtKm(c.d)}</td><td>${esc(c.phone||'')}</td></tr>`).join('')}</table>
+   <h2>Offtaker & mitra (${S.offs.length})</h2><table class="t"><tr><th>Nama</th><th>Jenis</th><th>Jarak</th><th>Kontak</th></tr>${S.offs.slice(0,80).map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(OT[o.ot].l)}</td><td>${fmtKm(o.d)}</td><td>${esc(o.phone||'')}</td></tr>`).join('')}</table>
+   <p class="note">Sumber: OpenStreetMap, Mapbox, WorldPop 2025, BPS Susenas 2024, profil wilayah (Bappeda/BPS). Heuristik; validasi di lapangan.</p>`;
+  window.print();
+}
+
+/* ---------- simpan, ekspor, cadangan ---------- */
+function renderSaved(){
+  const a=LS.get('saved',[]);
+  $('#svlist').innerHTML=a.length?`<table class="t"><tr><th>Titik</th><th>Jangkauan</th><th>Pasar</th><th>Mitra</th><th>Indeks</th><th></th></tr>${a.map((s,i)=>`<tr><td><strong>${esc(s.name)}</strong><br><span class="note">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)} · ${esc(s.at||'')}</span></td><td>${s.mode==='time'?s.min+' mnt':s.r+' km'}</td><td>${s.nP??'-'}</td><td>${s.nO??'-'}</td><td><b>${s.idx??'-'}</b></td><td><div class="bar"><button class="btn sm" data-sv="${i}" type="button">Buka</button><button class="btn sm" data-del="${i}" type="button">Hapus</button></div></td></tr>`).join('')}</table>`:'<p class="note">Belum ada lokasi tersimpan. Simpan beberapa titik untuk membandingkan indeksnya.</p>';
+}
+function saveSpot(){
+  if(!S.center){status('Pilih titik dulu.',true);return}
+  const ix=S.scanned?oppIndex():null; const a=LS.get('saved',[]);
+  a.unshift({name:$('#svname').value.trim()||S.label||'Titik',lat:S.center.lat,lng:S.center.lng,r:S.radius,mode:S.mode,min:S.minutes,idx:ix?.total,nP:ix?.nP,nO:S.scanned?S.offs.length:null,at:new Date().toLocaleDateString('id-ID')});
+  LS.set('saved',a.slice(0,60)); $('#svname').value=''; renderSaved();
+}
+function exportCSV(){
+  if(!S.scanned){status('Pindai area dulu.',true);return}
+  const rows=[['kategori','nama','jenis','jarak_km','tempuh_mnt','lat','lng','komoditas_terdeteksi','komoditas_perkiraan','telepon','alamat','sumber']];
+  S.markets.forEach(m=>rows.push([m.kind,m.name,TYPE_DEF[m.type].l,m.d.toFixed(2),m.tt!=null?Math.round(m.tt/60):'',m.lat,m.lng,commNames(m,2).join('; '),Object.entries(m.comm).filter(([,t])=>t===1).map(([id])=>CM[id].l).join('; '),m.phone||'',m.addr||'',(m.srcs||[m.src]).join('+')]));
+  S.offs.forEach(o=>rows.push(['offtaker/mitra',o.name,OT[o.ot].l,o.d.toFixed(2),o.tt!=null?Math.round(o.tt/60):'',o.lat,o.lng,commNames(o,2).join('; '),'',o.phone||'',o.addr||'',o.src]));
+  S.cons.forEach(c=>rows.push(['konsumen',c.name,CT[c.ct].l,c.d.toFixed(2),c.tt!=null?Math.round(c.tt/60):'',c.lat,c.lng,'',(CT[c.ct].c||[]).map(id=>CM[id].l).join('; '),c.phone||'',c.addr||'',(c.srcs||[c.src]).join('+')]));
+  download(`rejeki_${(S.label||'titik').replace(/[^\w]+/g,'_').slice(0,30)}.csv`,'﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv;charset=utf-8');
+}
+
+/* ---------- tab & event ---------- */
+function activateTab(t){$$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$$('.pane').forEach(p=>p.hidden=p.id!=='p-'+t)}
+$('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)activateTab(b.dataset.t)});
+function setMode(m){
+  S.mode=m; $$('#modeseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+  $('#radseg').hidden=m!=='radius'; $('#timeseg').hidden=m!=='time'; $('#prof').hidden=m!=='time';
+  if(m==='time'&&!CFG.mbToken) status('Mode waktu tempuh butuh token Mapbox.',true);
+  S.iso=null; drawArea(); renderWhere(); mbInfo();
+}
+$('#modeseg').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b)setMode(b.dataset.mode)});
+$('#radseg').addEventListener('click',e=>{const b=e.target.closest('button[data-r]');if(!b)return;S.radius=+b.dataset.r;$$('#radseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawArea();fitArea();renderWhere();mbInfo()});
+$('#timeseg').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;S.minutes=+b.dataset.m;$$('#timeseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));S.iso=null;drawArea();renderWhere()});
+$('#prof').addEventListener('change',e=>{S.profile=e.target.value;S.iso=null;drawArea();renderWhere()});
+$('#scan').addEventListener('click',scan);
+$('#loc').addEventListener('click',()=>{
+  if(!navigator.geolocation){status('Browser tidak mendukung lokasi.',true);return}
+  status('Meminta izin lokasi…');
+  navigator.geolocation.getCurrentPosition(p=>setCenter(p.coords.latitude,p.coords.longitude,'Lokasi saya',true),
+    err=>status(err.code===1?'Izin lokasi ditolak. Izinkan lokasi di browser, atau cari kota manual.':'Lokasi tidak didapat (halaman harus dibuka lewat https). Cari kota manual.',true),{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+});
+$('#jump').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const [a,b]=v.split(',').map(Number);setCenter(a,b,e.target.selectedOptions[0].textContent,true);e.target.value=''});
+$('#sf').addEventListener('submit',async e=>{
+  e.preventDefault(); const q=$('#q').value.trim(); if(!q) return;
+  const co=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/); if(co){setCenter(+co[1],+co[2],'Koordinat',true);return}
+  status('Mencari "'+q+'"…');
+  try{const j=await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=id&accept-language=id&q=${encodeURIComponent(q)}`)).json();
+    if(j.length){setCenter(+j[0].lat,+j[0].lon,j[0].display_name.split(',').slice(0,2).join(','),true);return}
+  }catch(err){}
+  if(CFG.mbToken){try{const j=await (await fetch(`https://api.mapbox.com/search/geocode/v6/forward?q=${encodeURIComponent(q)}&country=id&language=id&limit=1&access_token=${CFG.mbToken}`)).json();const f=j.features?.[0];if(f){setCenter(f.geometry.coordinates[1],f.geometry.coordinates[0],f.properties.name||q,true);return}}catch(err){}}
+  status('Lokasi tidak ditemukan. Coba nama kota/kecamatan atau koordinat "-2.53, 112.95".',true);
+});
+$('#fq').addEventListener('input',e=>{S.f.q=e.target.value;renderList();renderMarkers()});
+$('#sort').addEventListener('change',e=>{S.f.sort=e.target.value;renderList()});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-kind],[data-band],[data-type],[data-comm],[data-ot],[data-orole],[data-ct],[data-goto],[data-go],[data-rv],[data-sv],[data-del],[data-addr],[data-survey],[data-rdel],[data-sdel],[data-bizc]'); if(!t) return;
+  const d=t.dataset;
+  if('goto' in d){activateTab(d.goto);if(innerWidth<=900)document.querySelector('.tabs').scrollIntoView({block:'start',behavior:'smooth'})}
+  else if('orole' in d){S.f.orole=d.orole;S.f.ot='';renderOff()}
+  else if('ct' in d){S.f.ct=d.ct;renderConsList();renderMarkers()}
+  else if('kind' in d){S.f.kind=d.kind;renderFilters();renderList();renderMarkers()}
+  else if('band' in d){S.f.band=+d.band;renderFilters();renderList();renderMarkers()}
+  else if('type' in d){S.f.type=d.type;renderFilters();renderList();renderMarkers()}
+  else if('comm' in d){S.f.comm=d.comm;activateTab('pasar');renderFilters();renderList();renderMarkers()}
+  else if('ot' in d){S.f.ot=d.ot;renderOff();renderMarkers()}
+  else if('go' in d){const [a,b]=d.go.split(',').map(Number);setCenter(a,b,'',true)}
+  else if('rv' in d) readReviews(d.rv,t);
+  else if('sv' in d){const it=LS.get('saved',[])[+d.sv];if(!it)return;S.radius=it.r||15;$$('#radseg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.r===S.radius));if(it.mode==='time'&&CFG.mbToken){S.minutes=it.min||30;$$('#timeseg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.m===S.minutes));setMode('time')}else setMode('radius');setCenter(it.lat,it.lng,it.name,true)}
+  else if('del' in d){const a=LS.get('saved',[]);a.splice(+d.del,1);LS.set('saved',a);renderSaved()}
+  else if('addr' in d){const [k,...id]=d.addr.split(':');toggleRoute(k,id.join(':'))}
+  else if('survey' in d){const [k,...id]=d.survey.split(':');openSurvey(k,id.join(':'))}
+  else if('rdel' in d){toggleRoute('m',d.rdel)}
+  else if('sdel' in d){LS.set('survey',LS.get('survey',[]).filter(s=>s.id!==d.sdel));renderSurvey();renderPrice()}
+  else if('bizc' in d){$('#brole').value='jual';$('#bcomm').value=d.bizc;activateTab('biz');runBiz()}
+});
+$('#bgo').addEventListener('click',runBiz);
+document.addEventListener('change',e=>{const i=e.target.closest('input[data-price]');if(!i)return;const v=+i.value;if(v>0)CFG.prices[i.dataset.price]=v;else delete CFG.prices[i.dataset.price];saveCfg();renderCons();renderOpp()});
+$('#broute').addEventListener('click',()=>{if(!S.bizList){runBiz()}(S.bizList||[]).slice(0,10).forEach(x=>{if(!inRoute(x.p.id)&&S.route.length<11)S.route.push({id:x.p.id,name:x.p.name,lat:x.p.lat,lng:x.p.lng,phone:x.p.phone||''})});LS.set('route',S.route);S.trip=null;renderRoute();activateTab('lap')});
+$('#ropt').addEventListener('click',optimizeRoute);
+$('#rclr').addEventListener('click',()=>{S.route=[];S.trip=null;routeL.clearLayers();LS.set('route',[]);renderRoute();$('#rout').innerHTML='';if(S.scanned){renderList();renderOff();renderConsList()}});
+$('#snew').addEventListener('click',()=>{if(!S.center){status('Pilih titik dulu.',true);return}openSurvey('c')});
+$('#sform').addEventListener('submit',e=>{e.preventDefault();saveSurvey();$('#sdlg').close()});
+$('#scancel').addEventListener('click',()=>$('#sdlg').close());
+$('#scsv').addEventListener('click',()=>{const a=LS.get('survey',[]);const rows=[['tanggal','tempat','lat','lng','komoditas','produk','harga','satuan','ketersediaan','kontak','catatan'],...a.map(s=>[s.date,s.place,s.lat,s.lng,CM[s.comm]?.l||s.comm,s.product,s.price,s.unit,s.avail,s.contact,s.note])];download('survei_harga.csv','﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv;charset=utf-8')});
+$('#sjson').addEventListener('click',()=>download('survei_harga.json',JSON.stringify(LS.get('survey',[]),null,1),'application/json'));
+$('#simp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw 0;const cur=LS.get('survey',[]);const ids=new Set(cur.map(s=>s.id));LS.set('survey',[...arr.filter(s=>s&&s.id&&!ids.has(s.id)),...cur]);renderSurvey();renderPrice();status('Survei diimpor.')}catch(err){status('File tidak valid.',true)}e.target.value=''});
+$('#svbtn').addEventListener('click',saveSpot);
+$('#csv').addEventListener('click',exportCSV);
+$('#copy').addEventListener('click',async()=>{
+  if(!S.scanned){status('Pindai area dulu.',true);return}
+  const st=commStats(),ix=oppIndex(); const top=Object.entries(st).filter(([,s])=>s.det).sort((a,b)=>b[1].det-a[1].det).slice(0,6).map(([id,s])=>`${CM[id].l} (${s.det})`).join(', ');
+  const txt=`REJEKI — observasi: ${S.label} (${S.center.lat.toFixed(4)}, ${S.center.lng.toFixed(4)}), ${S.mode==='time'?S.minutes+' menit tempuh':S.radius+' km'}\n- Pasar: ${ix.nP} · pedagang/grosir: ${ix.nK}\n- Offtaker & mitra: ${S.offs.length}\n- Komoditas: ${top||'-'}\n- Konsumen: ${S.pop?'±'+fmtN(S.pop.total)+' penduduk, ':''}${S.cons.filter(c=>CT[c.ct].big).length} pembeli besar\n- Skor REJEKI: ${ix.total}/100 (pasar ${ix.pasar} · offtaker ${ix.offt} · konsumen ${ix.konsumen??'–'})\n- Profil wilayah: ${S.region?S.region.name:'-'}\n${location.href}`;
+  try{await navigator.clipboard.writeText(txt);status('Ringkasan disalin.')}catch(e){status('Gagal menyalin.',true)}
+});
+$('#share').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(location.href);status('Tautan disalin.')}catch(e){status(location.href)}});
+$('#aibtn').addEventListener('click',runAI);
+$('#print').addEventListener('click',printReport);
+$('#gscan').addEventListener('click',googleScan);
+$('#bexp').addEventListener('click',()=>{const c={...CFG,akey:'',gkey:''};download('rejeki_cadangan.json',JSON.stringify({v:3,cfg:c,saved:LS.get('saved',[]),survey:LS.get('survey',[]),route:S.route}),'application/json')});
+$('#bimp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.saved)LS.set('saved',j.saved);if(j.survey)LS.set('survey',j.survey);if(j.route){S.route=j.route;LS.set('route',j.route)}if(j.cfg){Object.assign(CFG,j.cfg,{akey:CFG.akey,gkey:CFG.gkey});saveCfg()}renderSaved();renderSurvey();renderRoute();status('Cadangan dipulihkan.')}catch(err){status('File cadangan tidak valid.',true)}e.target.value=''});
+
+/* ---------- pengaturan ---------- */
+function bindCfg(){
+  const set=(id,key,ev='change',xf=v=>v)=>{const el=$(id);if(el.type==='checkbox')el.checked=!!CFG[key];else el.value=CFG[key]??'';el.addEventListener(ev,()=>{CFG[key]=el.type==='checkbox'?el.checked:xf(el.value);saveCfg();onCfg(key)})};
+  set('#cosm','useOSM');set('#cmb','useMB');set('#cpop','usePop');set('#ccons','showCons');set('#ctheme','theme');set('#cdepth','mbDepth');set('#cmbt','mbToken','change',v=>v.trim());set('#gkey','gkey','change',v=>v.trim());set('#akey','akey','change',v=>v.trim());set('#amodel','amodel');set('#ccl','cluster');set('#cheat','heat');
+}
+function onCfg(k){if(k==='cluster'||k==='heat')renderMarkers();if(k==='showCons'){if(CFG.showCons)consL.addTo(map);else map.removeLayer(consL)}if(k==='theme')applyTheme();if(k==='gkey'){gReady=null;LS.set('gkey',CFG.gkey);renderList()}if(k==='mbDepth')mbInfo();if(k==='mbToken')status('Token disimpan. Muat ulang halaman agar peta Mapbox memakai token baru.')}
+function fillComm(){const o=COMM.map(c=>`<option value="${c.id}">${esc(c.l)}</option>`).join('');$('#bcomm').innerHTML=o;$('#sc').innerHTML=o;$('#brole').value=CFG.biz?.role||'jual';$('#bcomm').value=CFG.biz?.comm||'sayur';$('#bkw').value=CFG.biz?.kw||'';$('#bcons').checked=CFG.biz?.cons!==false}
+
+/* ---------- init ---------- */
+bindCfg(); fillComm(); renderRegion(); renderSaved(); renderSurvey(); renderRoute(); mbInfo();
+if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+{const b=window.REJEKI_BUILD||{};$('#ver').textContent=`REJEKI · versi ${/^__/.test(b.sha||'')?'lokal':String(b.sha).slice(0,7)}${b.date&&!/^__/.test(b.date)?' · '+b.date:''}`}
+const h=location.hash.match(/^#(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(t?)(\d+))?/);
+const last=LS.get('last',null);
+if(h){ if(h[3]==='t'&&CFG.mbToken){S.minutes=+h[4]||30;$$('#timeseg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.m===S.minutes));setMode('time')} else if(h[4]){S.radius=+h[4];$$('#radseg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.r===S.radius))} setCenter(+h[1],+h[2],'Titik dibagikan',true) }
+else if(last){S.radius=last.r||15;$$('#radseg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.r===S.radius));setCenter(last.lat,last.lng,last.name||'Titik terakhir',false)}
+window.REJEKI={S,CFG,scan,setCenter};
+})();

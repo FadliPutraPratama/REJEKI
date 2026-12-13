@@ -1,2 +1,43 @@
 # REJEKI
-Market Research &amp; Development
+
+**Radar peluang pasar** untuk mengobservasi tiga sisi pasar di sekitar titik mana pun di Indonesia (fokus Jawa dan Kalimantan: Ketapang, Kotawaringin Barat, Kotawaringin Timur):
+
+1. **Pasar fisik**: pasar tradisional, pasar induk, grosir, pedagang, dan komoditas yang diperdagangkan.
+2. **Offtaker**: pabrik, pengolah, gudang, TPI, RPH, koperasi, pelabuhan (pembeli volume besar) serta kebun, peternakan, dan saprotan (mitra pemasok).
+3. **Pasar konsumen**: penduduk dalam jangkauan (WorldPop 2025), ukuran pasar per komoditas (BPS Susenas 2024), dan pembeli akhir besar (dapur SPPG/MBG, katering, hotel, rumah sakit, pesantren, restoran).
+
+🔗 **Buka aplikasi:** https://fadliputrapratama.github.io/REJEKI/
+
+Bisa dibuka di laptop dan HP. Di HP pilih *Tambahkan ke layar utama* agar tampil seperti aplikasi.
+
+## Fitur
+
+- Jangkauan per radius (5–50 km) atau waktu tempuh (15–60 menit, Mapbox Isochrone)
+- Skor REJEKI 0–100 dengan tiga sub-skor (pasar fisik, offtaker, konsumen) dan temuan utama otomatis
+- Estimasi penduduk per pita jarak dan nilai pasar konsumen bulanan (isi harga sendiri atau dari survei)
+- Pencocokan bisnis: cari pembeli atau pemasok untuk satu komoditas, diberi skor
+- Rute kunjungan teroptimasi, survei harga lapangan, ekspor CSV, laporan PDF
+- Analisis AI (Claude) opsional dengan kunci API milik pengguna
+
+## Struktur
+
+| Path | Isi |
+|---|---|
+| `index.html` | Halaman & tata letak |
+| `css/rejeki.css` | Gaya tampilan (responsif) |
+| `js/app.js` | Logika aplikasi |
+| `js/data.js` | Komoditas, jenis tempat, profil wilayah, konsumsi per kapita |
+| `js/pop.js` | Pembaca grid penduduk |
+| `js/config.js` | Konfigurasi publik; token Mapbox diisi saat deploy dari secret `MAPBOX_TOKEN` |
+| `data/pop/` | Grid penduduk WorldPop 2025, 1 km, per tile 1° |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Mode aplikasi & offline |
+| `.github/workflows/deploy.yml` | Deploy otomatis ke GitHub Pages setiap push ke `main` |
+| `docs/` | Roadmap & catatan pengembangan |
+
+## Pengembangan
+
+Tidak ada langkah build. Ubah file, commit, push ke `main` — GitHub Actions memasang versi baru dalam ±1 menit. Lihat `CLAUDE.md` untuk alur kerja lengkap dan `docs/ROADMAP.md` untuk arah pengembangan.
+
+## Sumber data
+
+OpenStreetMap (Overpass), Mapbox Search Box/Isochrone/Matrix/Optimization, WorldPop Global2 R2025A, BPS (Susenas 2024), Bapanas, profil Bappeda/BPS kabupaten. Skor adalah heuristik pembanding, bukan studi kelayakan.
