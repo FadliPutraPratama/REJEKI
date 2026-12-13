@@ -51,5 +51,23 @@ Ringkasan cara REJEKI menilai potensi komoditas dari **geodata potensi alam** da
 | Peta gambut KLHK / BRGM, konsesi HGU/IUP (ESDM One Map) | kandidat | batas resmi; ketersediaan & lisensi perlu dicek |
 | BPS Susenas per kab/kota | **dipakai** | konsumsi lokal (lihat tab Usaha tematik) |
 
-## 4. Batasan
+## 4. Standar visualisasi peta (lapisan tematik)
+
+Semua lapisan tematik digambar dari grid 1 km yang sama (`drawLayer()` + `lyrDefs()` di `js/app.js`) dengan aturan berikut:
+
+| Prinsip | Penerapan di REJEKI |
+|---|---|
+| **Kelas tetap, bukan peregangan otomatis** | Batas kelas sama di semua lokasi (mis. penduduk <100 · 100–500 · 500–1.000 · 1.000–2.500 · 2.500–5.000 · ≥5.000 jiwa/km²), sehingga warna Sampit dan Yogyakarta bisa dibandingkan langsung. |
+| **Jenis palet sesuai jenis data** | Sekuensial untuk besaran (penduduk YlOrRd, hujan YlGnBu, elevasi hipsometrik), divergen untuk nilai di sekitar titik tengah (RWI: RdYlBu), ordinal untuk kelas kesesuaian (S1→S3 hijau tua→muda, N abu), kategorikal untuk tutupan lahan (palet resmi ESA WorldCover). Palet ColorBrewer, aman untuk buta warna merah-hijau (tidak ada pasangan merah-hijau untuk "buruk–baik"). |
+| **Legenda lengkap** | Judul, satuan, label kelas, dan **porsi luas (atau penduduk) jangkauan per kelas** sebagai batang mini, plus sumber data. |
+| **Peta dasar netral** | Bawaan "Otomatis": abu terang/gelap (Esri Canvas) mengikuti tema aplikasi agar warna data menonjol; label peta dasar digambar **di atas** lapisan tematik (pane `labels`). Jalan, satelit, topografi tetap bisa dipilih. |
+| **Urutan lapisan** | peta dasar → raster tematik (pane `thematic`, z 350) → area jangkauan → peta panas → titik → label. |
+| **Opasitas dapat diatur** | Penggeser opasitas 20–100% agar peta dasar tetap terbaca. |
+| **Titik: warna + bentuk** | Lingkaran = pasar (cincin = pedagang), belah ketupat = offtaker/pemasok/produsen/logistik, kotak = konsumen. Bentuk membantu pembaca buta warna dan saat dicetak hitam-putih. |
+| **Peta panas sekuensial** | Gradien kuning→merah tua (bukan pelangi), bisa dipilih per lensa. |
+| **Baca nilai di tempat** | Ketuk peta: popup menampilkan kelas dan nilai sel; titik baru hanya dipindai lewat tombol "Pindai di sini" (tidak ada pindai tak sengaja). |
+
+**Celah layanan pasar** (lapisan baru): untuk setiap sel penduduk ≥10 jiwa/km² dihitung jarak garis lurus ke pasar fisik terdekat hasil pindaian, lalu dikelompokkan <2 · 2–5 · 5–10 · ≥10 km. Legenda dan Ringkasan menampilkan porsi **penduduk** (bukan luas) per kelas. Ini proksi aksesibilitas; jarak tempuh sebenarnya bisa lebih jauh.
+
+## 5. Batasan
 Resolusi 1 km cocok untuk penyaringan awal. Syarat tumbuh disederhanakan; tidak menggantikan uji tanah, survei hidrologi, atau status lahan (kawasan hutan, HGU, izin). Perkiraan pekerja adalah rasio rata-rata, bukan data perusahaan.

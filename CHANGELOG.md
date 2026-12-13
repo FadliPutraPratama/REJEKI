@@ -1,5 +1,16 @@
 # Catatan perubahan
 
+## 13-12-2026 — v3.3 Tata letak analisis & peta tematik
+- **Tata letak baru.** Desktop: rail ikon di sisi panel (semua bagian terlihat tanpa menggulir tab), tombol *Peta penuh* untuk menyembunyikan panel. HP: peta layar penuh dengan **bottom sheet** yang bisa digeser (ringkas · setengah · penuh); KPI dan tab selalu terlihat di posisi ringkas. "Cocokkan bisnis" dan "Lapangan" digabung menjadi tab **Aksi**.
+- **Kontrol peta terpadu.** Toolbar kanan (zoom, lokasi saya, tampilkan area, lapisan, legenda, peta penuh) dan panel **Lapisan**: 6 peta dasar (Otomatis, Terang, Gelap, Jalan, Satelit, Topografi), lapisan tematik + opasitas, titik per kategori dengan jumlah, kelompokkan titik, peta panas per lensa, area & rute.
+- **Legenda dinamis**: hanya kategori yang aktif beserta jumlahnya; lapisan tematik dengan satuan, kelas, dan porsi luas/penduduk per kelas; berganti ke peran rantai nilai saat tab Usaha dibuka.
+- **Lapisan tematik sesuai standar geo-dataviz**: kelas tetap yang bisa dibandingkan antar lokasi, palet ColorBrewer & ESA WorldCover yang aman buta warna (RWI tidak lagi merah-hijau, kesesuaian N kini abu, bukan merah yang menutupi peta), label peta dasar di atas data, ketuk peta untuk membaca nilai sel.
+- Lapisan baru **Celah layanan pasar**: penduduk yang tinggal 2–5, 5–10, ≥10 km dari pasar fisik terdekat.
+- Titik peta memakai satu palet tiga lensa (warna + bentuk); warna sumber data dihapus (sumber tetap ada di popup).
+- **Ringkasan jadi dasbor**: gauge skor + tiga sub-skor, metrik kunci (penduduk per pasar, % penduduk jauh dari pasar, pembeli besar, pekerja perusahaan, lahan sesuai), peringkat 8 usaha tematik, sebaran titik & penduduk per jarak, komoditas teratas, tabel peluang per komoditas. Teks naratif dipindah ke bagian lipat.
+- Ketuk peta kini membuka popup (nilai lapisan + "Pindai di sini") sehingga tidak ada pindai tak sengaja.
+- Pesan status hilang otomatis; metode visualisasi peta didokumentasikan di `docs/METODE.md` §4.
+
 ## 13-12-2026 — v3.2 Lahan & iklim, kantong konsumen
 - Baru: tab **Lahan & iklim** dari atlas 1 km Jawa & Kalimantan (`data/atlas/`, workflow `Bangun atlas lahan & iklim`): elevasi & kemiringan (Copernicus DEM), tutupan lahan, air & permukiman (ESA WorldCover 2021), iklim normal & bulan kering/basah (CHELSA 1981–2010), pH/tekstur/indikasi gambut (SoilGrids), kebun sawit industri & rakyat (Descals et al.), tapak tambang (Maus et al.).
 - Baru: **tren cuaca** 1991–kini dari NASA POWER (hujan & suhu per dekade, pola bulanan, anomali 5 tahun terakhir) dengan grafik.

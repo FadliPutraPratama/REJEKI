@@ -20,110 +20,174 @@
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-ring" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><circle cx="12" cy="18" r="1.2"/></symbol>
+    <symbol id="i-tema" viewBox="0 0 24 24"><path d="M12 20V11"/><path d="M12 11c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/></symbol>
+    <symbol id="i-pasar" viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9h16v2a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0A2.7 2.7 0 0 1 4 11z"/><path d="M5.5 13.5V20h13v-6.5"/><path d="M10 20v-4h4v4"/></symbol>
+    <symbol id="i-off" viewBox="0 0 24 24"><path d="M3 20V10l5 3V10l5 3V6h4l1 14z"/><path d="M3 20h18"/></symbol>
+    <symbol id="i-kon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.3"/><path d="M16 14.2c2.3 0 4 1.5 4.5 4"/></symbol>
+    <symbol id="i-lahan" viewBox="0 0 24 24"><path d="M2 19l6-9 4 5 3-4 7 8z"/><circle cx="17" cy="6" r="2"/></symbol>
+    <symbol id="i-lap" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
+    <symbol id="i-wil" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+    <symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M7.5 9.5h3M7.5 14.5h3M13.5 9.5h3M13.5 14.5h3"/></symbol>
+  </defs>
+</svg>
+
 <header>
   <a class="brand" href="./" aria-label="REJEKI beranda">
     <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0b5d63"/><path d="M32 12c-8.3 0-15 6.5-15 14.6C17 37.5 32 52 32 52s15-14.5 15-25.4C47 18.5 40.3 12 32 12z" fill="#fff"/><circle cx="32" cy="26.5" r="7.5" fill="#d9a52b"/></svg>
-    <span><b>REJEKI</b><small>Radar peluang: pasar fisik · offtaker · pasar konsumen</small></span>
+    <span><b>REJEKI</b><small>Radar peluang pasar · offtaker · konsumen</small></span>
   </a>
-  <div class="bar">
-    <form id="sf" class="bar" autocomplete="off">
-      <input id="q" class="inp" type="search" placeholder="Cari kota, kecamatan, alamat, atau koordinat" aria-label="Cari lokasi" enterkeyhint="search">
-      <button class="btn" type="submit">Cari</button>
-    </form>
-    <button id="loc" class="btn pri" type="button">Lokasi saya</button>
-    <select id="jump" class="inp" aria-label="Lompat ke kota">
-      <option value="">Lompat ke…</option>
-      <optgroup label="Kalimantan">
-        <option value="-1.853,109.975">Ketapang (Kalbar)</option>
-        <option value="-2.680,111.625">Pangkalan Bun (Kobar)</option>
-        <option value="-2.740,111.720">Kumai (Kobar)</option>
-        <option value="-2.535,112.950">Sampit (Kotim)</option>
-      </optgroup>
-      <optgroup label="Jawa">
-        <option value="-6.200,106.817">Jakarta</option><option value="-6.120,106.150">Serang</option>
-        <option value="-6.595,106.800">Bogor</option><option value="-6.917,107.619">Bandung</option>
-        <option value="-6.732,108.552">Cirebon</option><option value="-7.327,108.220">Tasikmalaya</option>
-        <option value="-6.872,109.040">Brebes</option><option value="-7.424,109.230">Purwokerto</option>
-        <option value="-6.967,110.417">Semarang</option><option value="-7.566,110.817">Surakarta</option>
-        <option value="-7.797,110.370">Yogyakarta</option><option value="-7.630,111.523">Madiun</option>
-        <option value="-7.817,112.000">Kediri</option><option value="-7.983,112.621">Malang</option>
-        <option value="-7.257,112.752">Surabaya</option><option value="-8.172,113.700">Jember</option>
-        <option value="-8.219,114.369">Banyuwangi</option>
-      </optgroup>
-    </select>
-  </div>
+  <form id="sf" class="srch" autocomplete="off" role="search">
+    <input id="q" class="inp" type="search" placeholder="Cari kota, kecamatan, alamat, atau koordinat" aria-label="Cari lokasi" enterkeyhint="search">
+    <button class="btn" type="submit">Cari</button>
+  </form>
+  <button id="loc" class="btn pri hdr-loc" type="button">Lokasi saya</button>
+  <select id="jump" class="inp" aria-label="Lompat ke kota">
+    <option value="">Lompat ke…</option>
+    <optgroup label="Kalimantan">
+      <option value="-1.853,109.975">Ketapang (Kalbar)</option>
+      <option value="-2.680,111.625">Pangkalan Bun (Kobar)</option>
+      <option value="-2.740,111.720">Kumai (Kobar)</option>
+      <option value="-2.535,112.950">Sampit (Kotim)</option>
+    </optgroup>
+    <optgroup label="Jawa">
+      <option value="-6.200,106.817">Jakarta</option><option value="-6.120,106.150">Serang</option>
+      <option value="-6.595,106.800">Bogor</option><option value="-6.917,107.619">Bandung</option>
+      <option value="-6.732,108.552">Cirebon</option><option value="-7.327,108.220">Tasikmalaya</option>
+      <option value="-6.872,109.040">Brebes</option><option value="-7.424,109.230">Purwokerto</option>
+      <option value="-6.967,110.417">Semarang</option><option value="-7.566,110.817">Surakarta</option>
+      <option value="-7.797,110.370">Yogyakarta</option><option value="-7.630,111.523">Madiun</option>
+      <option value="-7.817,112.000">Kediri</option><option value="-7.983,112.621">Malang</option>
+      <option value="-7.257,112.752">Surabaya</option><option value="-8.172,113.700">Jember</option>
+      <option value="-8.219,114.369">Banyuwangi</option>
+    </optgroup>
+  </select>
 </header>
 
-<main>
+<main id="main">
   <section id="mapwrap" aria-label="Peta">
     <div id="map"></div><div id="prog"></div>
-    <div class="mapbar">
+
+    <div class="mapbar" role="toolbar" aria-label="Jangkauan">
       <div class="seg" role="group" aria-label="Mode jangkauan" id="modeseg">
         <button type="button" data-mode="radius" aria-pressed="true">Jarak</button>
-        <button type="button" data-mode="time" aria-pressed="false">Waktu tempuh</button>
+        <button type="button" data-mode="time" aria-pressed="false">Waktu</button>
       </div>
       <div class="seg" role="group" aria-label="Radius" id="radseg">
-        <button type="button" data-r="5">5 km</button><button type="button" data-r="10">10</button>
-        <button type="button" data-r="15" aria-pressed="true">15</button><button type="button" data-r="25">25</button><button type="button" data-r="50">50</button>
+        <button type="button" data-r="5">5</button><button type="button" data-r="10">10</button>
+        <button type="button" data-r="15" aria-pressed="true">15</button><button type="button" data-r="25">25</button><button type="button" data-r="50">50 km</button>
       </div>
       <div class="seg" role="group" aria-label="Waktu tempuh" id="timeseg" hidden>
-        <button type="button" data-m="15">15 mnt</button><button type="button" data-m="30" aria-pressed="true">30</button>
-        <button type="button" data-m="45">45</button><button type="button" data-m="60">60</button>
+        <button type="button" data-m="15">15</button><button type="button" data-m="30" aria-pressed="true">30</button>
+        <button type="button" data-m="45">45</button><button type="button" data-m="60">60 mnt</button>
       </div>
       <select id="prof" aria-label="Moda" hidden><option value="driving">Mobil/motor</option><option value="cycling">Sepeda</option><option value="walking">Jalan kaki</option></select>
       <button id="scan" class="btn pri" type="button">Pindai area</button>
     </div>
-    <div id="status" role="status" aria-live="polite">Pilih titik: tekan "Lokasi saya", cari kota, atau ketuk peta.</div>
-    <div class="legend" aria-label="Legenda">
-      <span><i class="lg" style="background:#0b5d63"></i>Pasar fisik</span>
-      <span><i class="lg" style="background:#11806a"></i>Pedagang & grosir</span>
-      <span><i class="lg d" style="background:#b4441f"></i>Offtaker / pabrik / gudang</span>
-      <span><i class="lg d" style="background:#a8740c"></i>Pemasok / saprotan / kebun</span>
-      <span><i class="lg s" style="background:#2f5fb3"></i>Konsumen besar (SPPG, hotel, RS…)</span>
+
+    <div class="mtools" role="toolbar" aria-label="Kontrol peta">
+      <div class="mgrp"><button type="button" id="zin" title="Perbesar" aria-label="Perbesar"><svg><use href="#i-plus"/></svg></button><button type="button" id="zout" title="Perkecil" aria-label="Perkecil"><svg><use href="#i-minus"/></svg></button></div>
+      <div class="mgrp"><button type="button" id="mloc" title="Lokasi saya" aria-label="Lokasi saya"><svg><use href="#i-loc"/></svg></button><button type="button" id="mfit" title="Tampilkan seluruh area jangkauan" aria-label="Tampilkan seluruh area"><svg><use href="#i-fit"/></svg></button></div>
+      <div class="mgrp"><button type="button" id="mlyr" title="Lapisan & tema peta" aria-label="Lapisan & tema peta" aria-expanded="false" aria-controls="mpanel" class="hl"><svg><use href="#i-layers"/></svg></button><button type="button" id="mleg" title="Legenda" aria-label="Legenda" aria-expanded="true" aria-controls="legend"><svg><use href="#i-key"/></svg></button></div>
+      <div class="mgrp"><button type="button" id="mfull" title="Peta penuh" aria-label="Peta penuh" aria-pressed="false"><svg><use href="#i-full"/></svg></button></div>
     </div>
+
+    <aside id="mpanel" class="mpanel" aria-label="Lapisan & tema peta" hidden>
+      <div class="mphd"><b>Lapisan peta</b><button type="button" class="ic" data-close="mpanel" aria-label="Tutup"><svg><use href="#i-x"/></svg></button></div>
+      <div class="mpbody">
+        <section><h4>Peta dasar</h4><div class="basegrid" id="basegrid"></div></section>
+        <section><h4>Lapisan tematik <span class="note" id="lyrsrc"></span></h4>
+          <select id="lyr" class="inp w100" aria-label="Lapisan tematik">
+            <option value="">Tidak ada</option>
+            <optgroup label="Konsumen & pasar">
+              <option value="pop">Kepadatan penduduk</option>
+              <option value="gap">Celah layanan pasar (penduduk jauh dari pasar)</option>
+              <option value="rwi">Daya beli relatif (RWI)</option>
+            </optgroup>
+            <optgroup label="Lahan & iklim">
+              <option value="suit">Kesesuaian lahan komoditas</option>
+              <option value="lc">Tutupan lahan</option>
+              <option value="elev">Elevasi</option>
+              <option value="precip">Curah hujan tahunan</option>
+              <option value="oilpalm">Kebun sawit & tambang</option>
+            </optgroup>
+          </select>
+          <select id="lyrc" class="inp w100" aria-label="Komoditas untuk lapisan kesesuaian" hidden></select>
+          <label class="rng"><span>Opasitas</span><input type="range" id="lyro" min="20" max="100" step="5" aria-label="Opasitas lapisan"><output id="lyrov"></output></label>
+          <p class="note" id="lyrhint">Pindai area untuk mengaktifkan lapisan. Ketuk peta untuk membaca nilai sel.</p>
+        </section>
+        <section><h4>Titik</h4><div id="ptlist" class="ptlist"></div>
+          <label class="tg"><input type="checkbox" id="ccl"> Kelompokkan titik berdekatan</label>
+          <label class="fl" for="cheat">Peta panas kepadatan</label>
+          <select id="cheat" class="inp w100"><option value="">Tidak ada</option><option value="pasar">Pasar & pedagang</option><option value="off">Offtaker & mitra</option><option value="cons">Konsumen & pengguna</option><option value="all">Semua titik</option></select>
+        </section>
+        <section><h4>Lainnya</h4>
+          <label class="tg"><input type="checkbox" id="carea"> Area jangkauan & cincin jarak</label>
+          <label class="tg"><input type="checkbox" id="croute"> Rute kunjungan</label>
+        </section>
+      </div>
+    </aside>
+
+    <aside id="legend" class="legend" aria-label="Legenda peta">
+      <div class="lghd"><b>Legenda</b><button type="button" class="ic" data-close="legend" aria-label="Sembunyikan legenda"><svg><use href="#i-x"/></svg></button></div>
+      <div id="lgbody"></div>
+    </aside>
+
+    <div id="status" role="status" aria-live="polite">Pilih titik: tekan "Lokasi saya", cari kota, atau ketuk peta.</div>
   </section>
 
   <section id="panel" aria-label="Hasil observasi">
+    <div class="grab" id="grab" role="button" tabindex="0" aria-label="Geser untuk memperbesar panel"><i></i></div>
     <div class="kpis">
       <button class="kpi" type="button" data-goto="ring"><b id="k0" class="gold">–</b><span>skor REJEKI</span></button>
       <button class="kpi" type="button" data-goto="pasar"><b id="k1">0</b><span>pasar & pedagang</span></button>
       <button class="kpi" type="button" data-goto="off"><b id="k3">0</b><span>offtaker & mitra</span></button>
-      <button class="kpi" type="button" data-goto="kon"><b id="k4">–</b><span>penduduk dijangkau</span></button>
+      <button class="kpi" type="button" data-goto="kon"><b id="k4">–</b><span>penduduk</span></button>
     </div>
     <div class="where" id="where"><span>Titik belum dipilih</span></div>
-    <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" data-t="ring">Ringkasan</button>
-      <button role="tab" aria-selected="false" data-t="tema">Usaha tematik</button>
-      <button role="tab" aria-selected="false" data-t="lahan">Lahan & iklim</button>
-      <button role="tab" aria-selected="false" data-t="pasar">Pasar</button>
-      <button role="tab" aria-selected="false" data-t="off">Offtaker</button>
-      <button role="tab" aria-selected="false" data-t="kon">Konsumen</button>
-      <button role="tab" aria-selected="false" data-t="biz">Cocokkan bisnis</button>
-      <button role="tab" aria-selected="false" data-t="lap">Lapangan<span class="cnt" id="rcnt">0</span></button>
-      <button role="tab" aria-selected="false" data-t="wil">Wilayah</button>
-      <button role="tab" aria-selected="false" data-t="set">Atur</button>
-    </div>
-
+    <nav class="tabs" role="tablist" aria-label="Bagian analisis">
+      <button role="tab" aria-selected="true" data-t="ring"><svg><use href="#i-ring"/></svg><span>Ringkasan</span></button>
+      <button role="tab" aria-selected="false" data-t="tema"><svg><use href="#i-tema"/></svg><span>Usaha</span></button>
+      <button role="tab" aria-selected="false" data-t="pasar"><svg><use href="#i-pasar"/></svg><span>Pasar</span></button>
+      <button role="tab" aria-selected="false" data-t="off"><svg><use href="#i-off"/></svg><span>Offtaker</span></button>
+      <button role="tab" aria-selected="false" data-t="kon"><svg><use href="#i-kon"/></svg><span>Konsumen</span></button>
+      <button role="tab" aria-selected="false" data-t="lahan"><svg><use href="#i-lahan"/></svg><span>Lahan</span></button>
+      <button role="tab" aria-selected="false" data-t="lap"><svg><use href="#i-lap"/></svg><span>Aksi</span><span class="cnt" id="rcnt">0</span></button>
+      <i class="tsep" aria-hidden="true"></i>
+      <button role="tab" aria-selected="false" data-t="wil"><svg><use href="#i-wil"/></svg><span>Wilayah</span></button>
+      <button role="tab" aria-selected="false" data-t="set"><svg><use href="#i-set"/></svg><span>Atur</span></button>
+    </nav>
+    <div class="panes">
     <!-- RINGKASAN -->
     <div class="pane" id="p-ring" role="tabpanel">
       <div id="ringkas">
-        <h2 class="sec">Selamat datang di REJEKI</h2>
-        <p>Pilih satu titik, lalu REJEKI memindai tiga sisi pasar di sekitarnya:</p>
+        <h2 class="sec">Mulai observasi</h2>
+        <ol class="steps"><li><b>Pilih titik</b><span>Lokasi saya, cari kota, atau ketuk peta</span></li><li><b>Atur jangkauan</b><span>Jarak 5–50 km atau waktu tempuh</span></li><li><b>Pindai</b><span>Skor, peta tematik, dan prospek muncul otomatis</span></li></ol>
         <div class="lens">
           <div class="box l1" style="margin:0"><h3>1 · Pasar fisik</h3><p class="note">Pasar tradisional, pasar induk, grosir, pedagang, dan komoditas yang diperdagangkan.</p></div>
           <div class="box l2" style="margin:0"><h3>2 · Offtaker</h3><p class="note">Pabrik, pengolah, gudang, TPI, RPH, koperasi: pembeli dalam volume besar dan mitra pemasok.</p></div>
           <div class="box l3" style="margin:0"><h3>3 · Konsumen</h3><p class="note">Penduduk dalam jangkauan, ukuran pasar per komoditas, dan pembeli akhir besar (SPPG, katering, hotel, RS, pesantren).</p></div>
         </div>
-        <p class="note">Mulai: tekan <b>Lokasi saya</b>, cari kota, pilih dari "Lompat ke…", atau ketuk peta.</p>
+        
       </div>
-      <div class="box" id="aibox" style="margin-top:16px">
-        <h3>Analisis AI (Claude)</h3>
+      <details class="box fold2" id="aibox" style="margin-top:16px"><summary><h3 style="display:inline">Analisis AI (Claude)</h3></summary>
         <p class="note">Mengirim ringkasan pindaian (tiga lensa), profil usaha, dan survei Anda ke Claude untuk rekomendasi tertulis. Butuh kunci API Anthropic di tab Atur.</p>
         <label class="fl" for="aiq">Pertanyaan tambahan (opsional)</label>
         <textarea id="aiq" class="inp w100" rows="2" placeholder="Mis. modal saya Rp 300 juta, usaha apa yang paling cocok di sini?"></textarea>
         <div class="bar" style="margin-top:8px"><button id="aibtn" class="btn pri" type="button">Analisis dengan AI</button><button id="print" class="btn" type="button">Cetak / simpan PDF</button></div>
         <div id="aiout" class="ai"></div>
-      </div>
+      </details>
     </div>
 
     <!-- USAHA TEMATIK -->
@@ -135,8 +199,8 @@
 
     <!-- LAHAN & IKLIM -->
     <div class="pane" id="p-lahan" role="tabpanel" hidden>
-      <p class="note">Potensi alam di jangkauan: elevasi & kemiringan, iklim (suhu, curah hujan, bulan kering/basah) dan tren cuaca 1991–sekarang, tanah (pH, tekstur, gambut), air, tutupan lahan, kebun sawit & tambang, lalu <b>kesesuaian lahan</b> untuk 23 komoditas dan usaha.</p>
-      <div class="bar" style="margin:6px 0 10px;align-items:center"><label class="note" for="lyr">Lapisan peta:</label><select id="lyr" class="inp" style="height:36px"><option value="">Tidak ada</option><option value="suit">Kesesuaian komoditas terpilih</option><option value="lc">Tutupan lahan</option><option value="elev">Elevasi</option><option value="precip">Curah hujan tahunan</option><option value="oilpalm">Kebun sawit & tambang</option><option value="pop">Kepadatan penduduk</option><option value="rwi">Indeks kekayaan relatif</option></select><select id="lyrc" class="inp" style="height:36px" aria-label="Komoditas untuk lapisan kesesuaian"></select></div>
+      
+      <div class="bar" style="margin:6px 0 12px"><button class="btn sm" type="button" data-lyr="suit">Kesesuaian di peta</button><button class="btn sm" type="button" data-lyr="lc">Tutupan lahan</button><button class="btn sm" type="button" data-lyr="elev">Elevasi</button><button class="btn sm" type="button" data-lyr="precip">Curah hujan</button></div>
       <div id="lahanout"><p class="empty">Pindai area untuk melihat potensi lahan & iklim.</p></div>
     </div>
 
@@ -171,9 +235,10 @@
       <div id="konout"><p class="empty">Pindai area untuk melihat penduduk dalam jangkauan, ukuran pasar konsumen per komoditas, dan pembeli akhir besar.</p></div>
     </div>
 
-    <!-- COCOKKAN -->
-    <div class="pane" id="p-biz" role="tabpanel" hidden>
-      <div class="box">
+    <!-- LAPANGAN -->
+    <div class="pane" id="p-lap" role="tabpanel" hidden>
+      <section id="biz-sec"><h2 class="sec">Cocokkan bisnis</h2>
+<div class="box">
         <h3>Profil usaha Anda</h3>
         <div class="grid2">
           <div><label class="fl" for="brole">Saya ingin…</label>
@@ -186,11 +251,8 @@
         <div class="bar" style="margin-top:10px"><button id="bgo" class="btn pri" type="button">Cari prospek</button><button id="broute" class="btn" type="button">10 teratas ke rute</button></div>
       </div>
       <div id="bizout"><p class="empty">Isi profil lalu tekan "Cari prospek" setelah memindai area.</p></div>
-    </div>
-
-    <!-- LAPANGAN -->
-    <div class="pane" id="p-lap" role="tabpanel" hidden>
-      <h2 class="sec">Rute kunjungan</h2>
+      </section>
+      <h2 class="sec" id="route-sec">Rute kunjungan</h2>
       <p class="note">Tambahkan tempat lewat tombol "+ Rute" di kartu mana pun (maks. 11 titik). Rute dioptimalkan dari titik pusat Anda.</p>
       <div id="stops"></div>
       <div class="bar" style="margin-top:10px"><label class="note"><input type="checkbox" id="rt" checked> Kembali ke titik awal</label></div>
@@ -250,10 +312,8 @@
       </div>
       <div class="box">
         <h3>Tampilan</h3>
-        <label class="note"><input type="checkbox" id="ccl"> Kelompokkan penanda (cluster)</label><br>
-        <label class="note"><input type="checkbox" id="cheat"> Peta panas kepadatan pasar</label><br>
-        <label class="note"><input type="checkbox" id="ccons"> Tampilkan konsumen besar di peta</label>
-        <label class="fl" for="ctheme">Tema</label>
+        <p class="note">Peta dasar, titik, peta panas, dan lapisan tematik diatur lewat tombol <b>Lapisan</b> di peta.</p>
+        <label class="fl" for="ctheme">Tema aplikasi</label>
         <select id="ctheme" class="inp w100"><option value="">Ikuti perangkat</option><option value="light">Terang</option><option value="dark">Gelap</option></select>
       </div>
       <div class="box">
@@ -277,6 +337,7 @@
         </ul>
         <p class="ver" id="ver"></p>
       </div>
+    </div>
     </div>
   </section>
 </main>

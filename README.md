@@ -12,6 +12,10 @@ Bisa dibuka di laptop dan HP. Di HP pilih *Tambahkan ke layar utama* agar tampil
 
 ## Fitur
 
+- **Peta tematik interaktif**: 6 peta dasar, 8 lapisan (kepadatan penduduk, celah layanan pasar, daya beli, kesesuaian lahan, tutupan lahan, elevasi, curah hujan, sawit & tambang) dengan legenda berkelas & porsi luas, opasitas, dan baca nilai sel; titik per kategori & peta panas per lensa
+- **Dasbor Ringkasan**: skor, sub-skor, metrik kunci, peringkat usaha tematik, sebaran per jarak
+- Tampilan imersif: rail ikon di laptop, peta layar penuh + bottom sheet di HP
+
 - **Lahan & iklim**: atlas 1 km (elevasi, kemiringan, iklim, tanah, gambut, air, tutupan lahan, sawit, tambang), tren cuaca NASA POWER 1991–kini, kesesuaian 23 komoditas dengan faktor pembatas, lapisan peta
 - **Kantong konsumen**: pusat kepadatan penduduk, kampus, kos, perumahan, daya beli relatif (Meta RWI), dan perkiraan pekerja kebun sawit/PKS/tambang
 - **Usaha tematik**: skor & rantai nilai untuk ayam petelur, ayam pedaging, ikan air tawar, sayuran, buah, kopi, sapi & kambing, padi & beras — termasuk rasio pasokan provinsi dan kesetaraan kapasitas usaha

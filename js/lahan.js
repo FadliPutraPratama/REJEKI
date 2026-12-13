@@ -70,7 +70,7 @@ function suit(crop, c){
 const isPeat = c => c.soc >= 2000 && (isNaN(c.elev) || c.elev <= 60) && !(c.slope > 3);
 const cls = s => s >= .75 ? 'S1' : s >= .5 ? 'S2' : s >= .25 ? 'S3' : 'N';
 const CLS_L = {S1:'sangat sesuai', S2:'sesuai', S3:'marginal', N:'tidak sesuai'};
-const CLS_C = {S1:'#1a7f37', S2:'#7cb342', S3:'#e0a800', N:'#c0392b'};
+const CLS_C = {S1:'#006837', S2:'#31a354', S3:'#addd8e', N:'#bdbdbd'}; // ordinal YlGn (ColorBrewer) + abu untuk N
 
 /* tutupan lahan yang dianggap "tersedia" untuk usaha baru (tanpa membuka hutan): tanaman/sawah, rumput, semak, sebagian lahan terbuka */
 const availFrac = c => Math.min(1, (c.crop||0) + (c.grass||0) + (c.shrub||0) + .3 * (c.bare||0));

@@ -16,7 +16,8 @@ Aplikasi web statis (HTML/CSS/JS murni, tanpa build) untuk observasi pasar fisik
 ## Konvensi
 
 - Antarmuka & teks: Bahasa Indonesia, ringkas, tanpa jargon.
-- Responsif: uji 375 px (HP) dan ≥1280 px (laptop). Tab sticky di HP, peta 48vh.
+- Responsif: uji 375 px (HP) dan ≥1280 px (laptop). Desktop: peta kiri, panel kanan dengan rail ikon (tab vertikal); tombol "Peta penuh" menyembunyikan panel. HP (≤900 px): peta layar penuh + bottom sheet (`setSheet('peek'|'half'|'full')`), tab horizontal di dalam sheet.
+- Kontrol peta terpusat di toolbar kanan + panel **Lapisan** (`#mpanel`): peta dasar (`BASES`), lapisan tematik (`lyrDefs()`), titik per kategori (`PT`, `CFG.show`), peta panas per lensa, area & rute. Legenda dinamis `renderLegend()`. Lapisan tematik baru: tambahkan ke `lyrDefs()` dengan kelas tetap + palet ColorBrewer (lihat `docs/METODE.md` §4).
 - Tiga lensa adalah tulang punggung: Pasar (`S.markets`), Offtaker (`S.offs`), Konsumen (`S.cons`, `S.pop`, `S.demand`). Fitur baru sebaiknya memperkuat salah satunya dan masuk ke skor di `oppIndex()`.
 - Data referensi (komoditas, jenis tempat, wilayah, konsumsi per kapita) di `js/data.js`, selalu dengan sumber.
 - Kunci API pengguna (Google, Anthropic) hanya di localStorage, jangan pernah di repo. Token Mapbox juga tidak di repo: diinjeksi saat deploy dari secret `MAPBOX_TOKEN` (push protection GitHub memblokir token Mapbox).
