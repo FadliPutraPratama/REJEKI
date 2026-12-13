@@ -1,5 +1,11 @@
 # Catatan perubahan
 
+## 13-12-2026 — v3.4 Takeover lahan & Rintis usaha
+- Baru: tab **Takeover** — analisis holistik lahan dari poligon (gambar di peta, tempel GeoJSON/KML/WKT/daftar koordinat, atau unggah file). Profil fisik, iklim 30 tahun, tanah, tutupan lahan vs sekitar 5 km, kemiringan, matriks 10 risiko (banjir, gambut, kebakaran, erosi, air asin, sawit/HGU, tambang, hutan, sawah dilindungi, permukiman), kesesuaian 23 komoditas, akses pasar & offtaker, skor kesiapan takeover dengan bendera merah, biaya perolehan (harga, pajak & balik nama, penyiapan lahan), daftar periksa due diligence bertaut ke BHUMI, SIGAP, GISTARU, OSS, InaRISK, Geoportal ESDM. Batas bisa diubah dengan menggeser titik sudut; lahan bisa disimpan dan diekspor (GeoJSON/KML), laporan bisa dicetak.
+- Baru: tab **Rintis** — worksheet perencanaan usaha 13 model: broiler & petelur closed/open house, petelur umbaran (ayam bahagia), ayam kampung/KUB umbaran, lele & nila bioflok/RAS, hortikultura lahan terbuka/greenhouse/hidroponik (14 komoditas). Asumsi bersumber (harga 2026, ATAP 2024, jurnal) dan bisa diubah; kecocokan lokasi; penyesuaian asumsi otomatis menurut suhu, kesesuaian lahan, dan wilayah; simulasi kas 60 bulan, laba stabil, total dana dibutuhkan, balik modal, IRR, NPV, HPP, harga impas, sensitivitas tornado, serapan pasar lokal, kebutuhan lahan, perizinan & risiko; simpan & bandingkan skenario, ekspor CSV, cetak.
+- Rintis tersinkron dengan Takeover: lahan yang sudah dianalisis otomatis menjadi lokasi worksheet; dari daftar kesesuaian komoditas di Takeover bisa langsung "rancang usaha".
+- Metode baru didokumentasikan di `docs/METODE.md` §6–7.
+
 ## 13-12-2026 — v3.3 Tata letak analisis & peta tematik
 - **Tata letak baru.** Desktop: rail ikon di sisi panel (semua bagian terlihat tanpa menggulir tab), tombol *Peta penuh* untuk menyembunyikan panel. HP: peta layar penuh dengan **bottom sheet** yang bisa digeser (ringkas · setengah · penuh); KPI dan tab selalu terlihat di posisi ringkas. "Cocokkan bisnis" dan "Lapangan" digabung menjadi tab **Aksi**.
 - **Kontrol peta terpadu.** Toolbar kanan (zoom, lokasi saya, tampilkan area, lapisan, legenda, peta penuh) dan panel **Lapisan**: 6 peta dasar (Otomatis, Terang, Gelap, Jalan, Satelit, Topografi), lapisan tematik + opasitas, titik per kategori dengan jumlah, kelompokkan titik, peta panas per lensa, area & rute.

@@ -502,7 +502,7 @@ async function travelTimes(tok){
 }
 
 /* ---------- render ---------- */
-function renderAll(){renderFilters();renderList();renderKom();renderLahan();renderOpp();renderOff();renderCons();renderKpi();renderRoute();renderTema();renderMarkers();drawLayer()}
+function renderAll(){renderFilters();renderList();renderKom();renderLahan();renderOpp();renderOff();renderCons();renderKpi();renderRoute();renderTema();renderMarkers();drawLayer();(window.REJEKI?.hooks||[]).forEach(f=>{try{f('scan')}catch(e){console.error(e)}})}
 function visibleMarkets(){
   const q=S.f.q.toLowerCase(); let l=S.markets.filter(m=>(!S.f.kind||m.kind===S.f.kind)&&(!S.f.band||m.band===S.f.band)&&(!S.f.type||m.type===S.f.type)&&(!S.f.comm||m.comm[S.f.comm])&&(!q||(m.name+' '+(m.alt||'')).toLowerCase().includes(q)));
   const s=S.f.sort; if(s==='tt') l=l.slice().sort((a,b)=>(a.tt??1e9)-(b.tt??1e9)); else if(s==='c') l=l.slice().sort((a,b)=>Object.keys(b.comm).length-Object.keys(a.comm).length); else if(s==='r') l=l.slice().sort((a,b)=>(b.g?.rating||0)-(a.g?.rating||0));
@@ -1451,7 +1451,7 @@ function activateTab(t){
   $$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$$('.pane').forEach(p=>p.hidden=p.id!=='p-'+t);
   drawTemaLayer(t==='tema'?S.temaE:null);
   {const tb=$(`.tabs button[data-t="${t}"]`),nav=$('.tabs');if(tb&&isSheet()){const l=tb.offsetLeft-nav.offsetLeft;if(l<nav.scrollLeft||l+tb.offsetWidth>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=l-12}}
-  if(isSheet()&&sheetState()==='peek') setSheet('half');
+  if(isSheet()&&(sheetState()==='peek'||t==='rin')) setSheet(t==='rin'?'full':'half');
   const pane=$('#p-'+t); if(sub) $('#'+sub)?.scrollIntoView({block:'start'}); else if(pane) pane.scrollTop=0;
 }
 $('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)activateTab(b.dataset.t)});
@@ -1552,6 +1552,7 @@ $('#mloc').addEventListener('click',()=>$('#loc').click());
 $('#status').addEventListener('click',e=>{e.currentTarget.textContent=''});
 document.addEventListener('change',e=>{const i=e.target.closest('input[data-pt]');if(!i)return;CFG.show[i.dataset.pt]=i.checked;saveCfg();renderMarkers()});
 map.on('click',e=>{
+  if(window.REJEKI?.drawClick){window.REJEKI.drawClick(e);return}
   if(isSheet()&&!$('#mpanel').hidden){toggleMpanel(false);return}
   const {lat,lng}=e.latlng, v=lyrAt(lat,lng);
   const html=`<div class="pop">${v?`<b>${esc(v.t)}</b><div class="v"><i style="background:${v.col}"></i><span><b>${esc(v.lab)}</b><br><span class="note">${esc(v.txt)}</span></span></div>`:''}
@@ -1614,5 +1615,8 @@ const h=location.hash.match(/^#(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,(t?)(\d+))
 const last=LS.get('last',null);
 if(h){ if(h[3]==='t'&&CFG.mbToken){S.minutes=+h[4]||30;$$('#timeseg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.m===S.minutes));setMode('time')} else if(h[4]){S.radius=+h[4];$$('#radseg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.r===S.radius))} setCenter(+h[1],+h[2],'Titik dibagikan',true) }
 else if(last){S.radius=last.r||15;$$('#radseg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.r===S.radius));setCenter(last.lat,last.lng,last.name||'Titik terakhir',false)}
-window.REJEKI={S,CFG,scan,setCenter};
+window.REJEKI=Object.assign(window.REJEKI||{},{S,CFG,scan,setCenter,hooks:window.REJEKI?.hooks||[],
+  api:{map,$,$$,esc,LS,hav,rad,fmtKm,fmtRp,fmtN,fmtBig,fmtDec,status,saveCfg,activateTab,setSheet,isSheet,fitArea,landAnalyze,climateFetch,svgClimate,oldeman,texture,
+    themeEval,themeUnit,demoAnalyze,offRole,serviceGap,LC_DEF,WK2MO,TEMA,LAHAN,ATLAS,POP,CT,OT,TYPE_DEF,CM,THEMES,TH,ROLE_L,ROLE_C}});
+(window.REJEKI.hooks||[]).forEach(f=>{try{f('ready')}catch(e){console.error(e)}});
 })();

@@ -69,5 +69,32 @@ Semua lapisan tematik digambar dari grid 1 km yang sama (`drawLayer()` + `lyrDef
 
 **Celah layanan pasar** (lapisan baru): untuk setiap sel penduduk ≥10 jiwa/km² dihitung jarak garis lurus ke pasar fisik terdekat hasil pindaian, lalu dikelompokkan <2 · 2–5 · 5–10 · ≥10 km. Legenda dan Ringkasan menampilkan porsi **penduduk** (bukan luas) per kelas. Ini proksi aksesibilitas; jarak tempuh sebenarnya bisa lebih jauh.
 
-## 5. Batasan
+## 6. Takeover lahan (tab *Takeover*)
+
+Input: poligon yang digambar di peta, ditempel (GeoJSON, KML, WKT, daftar lat,lng — desimal koma & derajat-menit-detik dikenali), atau diunggah (`js/geo.js`).
+
+| Langkah | Metode |
+|---|---|
+| Geometri | Luas geodesik (rumus Chamberlain–Duquette), keliling, indeks kekompakan Polsby–Popper 4πA/P², titik pusat berbobot luas |
+| Nilai lahan | ±1.200 titik sampel merata di dalam poligon dipetakan ke sel atlas 1 km → rata-rata terbobot luas irisan. Pembanding: sel radius 5 km di luar poligon |
+| Profil | Elevasi & rentang, lereng (5 kelas 0–2–5–9–15°), suhu, hujan, bulan kering/basah (Oldeman), pH & tekstur, indikasi gambut, jarak ke air/pantai/kota, tutupan lahan, sawit industri/rakyat, tambang, RWI; penduduk 5/10/25 km (WorldPop); tren iklim NASA POWER |
+| Risiko (rendah/sedang/tinggi) | Banjir/genangan, gambut, kebakaran, erosi, intrusi air asin, tumpang tindih sawit (indikasi HGU), tambang (indikasi WIUP), tutupan hutan (indikasi kawasan hutan), sawah (indikasi LSD/LP2B), permukiman padat |
+| Skor kesiapan | 25% fisik + 20% air & iklim + 20% risiko + 15% akses & pasar + 20% status lahan indikatif. Bila hutan, tambang, atau gambut tingkat tinggi → putusan "Risiko tinggi" apa pun skornya |
+| Kesesuaian | 23 komoditas (metode faktor pembatas FAO, `js/lahan.js`) dihitung per sel lalu dibobot luas |
+| Biaya perolehan | Harga penawaran + BPHTB/PPAT/balik nama (% dapat diubah) + biaya penyiapan per ha dibobot tutupan lahan (asumsi dapat diubah) |
+
+Batasan: lahan < 50 ha lebih kecil dari satu sel atlas, sehingga nilai menggambarkan kawasan sekitarnya. Status hukum tidak dapat dipastikan dari citra; daftar periksa due diligence menautkan ke BHUMI ATR/BPN, SIGAP KLHK, GISTARU, OSS, InaRISK, Geoportal ESDM.
+
+## 7. Rintis usaha (tab *Rintis*)
+
+Worksheet perencanaan untuk 13 model: broiler closed/open house, petelur closed/open house, petelur umbaran (ayam bahagia), ayam kampung/KUB umbaran; lele & nila bioflok, lele & nila RAS; hortikultura lahan terbuka, greenhouse/screen house, hidroponik (14 komoditas: cabai rawit & merah, bawang merah, tomat, terong, mentimun, kacang panjang, sawi, pakcoy, kangkung, selada, melon, semangka, pisang).
+
+- **Asumsi**: setiap angka bawaan diberi label *sumber* (tautan ke publikasi/berita harga 2026, ATAP Hortikultura 2024, jurnal) atau *asumsi* (perkiraan REJEKI). Semua bisa diubah; angka yang diubah diberi tanda.
+- **Penyesuaian lokasi** (bisa dimatikan): unggas open house di atas 27°C → FCR +2,5%/°C, kematian +15%/°C, produksi telur −1,5%/°C; closed house → energi +8%/°C; ikan di bawah 25°C → siklus +7%/°C; hortikultura lahan terbuka → hasil × (0,55 + 0,45 × kesesuaian FAO); sayur daun hidroponik di atas 28°C → hasil −15%; Kalimantan → input & harga jual +8% (asumsi ongkos angkut).
+- **Kecocokan lokasi**: faktor suhu, ketinggian, air, lereng, banjir, gambut, akses kota, kepadatan bangunan (bau), daya beli (produk premium), kesesuaian FAO, rasio pasokan provinsi (BPS), dan jumlah offtaker tematik.
+- **Keuangan**: simulasi kas bulanan 60 bulan (investasi bulan 0, biaya siklus di awal, penjualan di akhir; telur & pakan petelur per bulan; penggantian aset sesuai umur ekonomis). Laba tahunan = kondisi stabil per siklus × siklus per tahun; balik modal = investasi ÷ EBITDA; IRR dari arus kas tahunan + nilai sisa; NPV pada tingkat diskonto pilihan; total dana dibutuhkan = titik terendah kas kumulatif; harga impas & HPP; sensitivitas ±10% (tornado).
+- **Serapan pasar**: produksi tahunan dibandingkan kebutuhan rumah tangga (Susenas 2024) di jangkauan pindai.
+- **Sinkron takeover**: bila ada lahan takeover yang sudah dianalisis, profil lahan, risiko, dan luasnya dipakai otomatis.
+
+## 8. Batasan
 Resolusi 1 km cocok untuk penyaringan awal. Syarat tumbuh disederhanakan; tidak menggantikan uji tanah, survei hidrologi, atau status lahan (kawasan hutan, HGU, izin). Perkiraan pekerja adalah rasio rata-rata, bukan data perusahaan.

@@ -32,6 +32,8 @@ Aplikasi web statis (HTML/CSS/JS murni, tanpa build) untuk observasi pasar fisik
 
 - Atlas lahan & iklim: `data/atlas/` dibangun oleh workflow `Bangun atlas lahan & iklim` (`scripts/build_atlas.py`, saat skrip berubah atau manual). Grid sejajar `data/pop`. Kesesuaian & demografi pekerja di `js/lahan.js`; analisis di `landAnalyze()`/`demoAnalyze()` (js/app.js). Metode di `docs/METODE.md`.
 
+- Modul terpisah dimuat setelah `js/app.js`: `js/geo.js` (geometri poligon, parsing), `js/takeover.js` (tab Takeover), `js/rintis.js` (tab Rintis). Mereka memakai `window.REJEKI.api` (fungsi internal app.js yang diekspos) dan `window.REJEKI.hooks` (dipanggil dengan `'scan'` setiap `renderAll()`). Takeover mengekspos `REJEKI.tko.get()/profile()/risks()`, Rintis mengekspos `REJEKI.rintis.open(sektor)`. Angka acuan Rintis ada di `SRC` (js/rintis.js) — selalu dengan tautan sumber, atau beri label asumsi.
+
 ## Arah pengembangan
 
 Lihat `docs/ROADMAP.md`.

@@ -28,6 +28,8 @@
     <symbol id="i-off" viewBox="0 0 24 24"><path d="M3 20V10l5 3V10l5 3V6h4l1 14z"/><path d="M3 20h18"/></symbol>
     <symbol id="i-kon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.3"/><path d="M16 14.2c2.3 0 4 1.5 4.5 4"/></symbol>
     <symbol id="i-lahan" viewBox="0 0 24 24"><path d="M2 19l6-9 4 5 3-4 7 8z"/><circle cx="17" cy="6" r="2"/></symbol>
+    <symbol id="i-tko" viewBox="0 0 24 24"><path d="M5 6l9-3 6 7-4 10-11-3z"/><circle cx="5" cy="6" r="1.6"/><circle cx="14" cy="3.5" r="1.6"/><circle cx="20" cy="10" r="1.6"/><circle cx="16" cy="20" r="1.6"/><circle cx="5" cy="17" r="1.6"/></symbol>
+    <symbol id="i-rin" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/></symbol>
     <symbol id="i-lap" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></symbol>
     <symbol id="i-wil" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
     <symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
@@ -144,6 +146,7 @@
       <div id="lgbody"></div>
     </aside>
 
+    <div id="drawbar" class="drawbar" hidden role="toolbar" aria-label="Gambar batas lahan"><span id="dbinfo">Ketuk sudut lahan</span><button type="button" class="btn sm" id="dbundo">↶ Urungkan</button><button type="button" class="btn sm pri" id="dbok">✓ Selesai</button><button type="button" class="btn sm" id="dbx">✕ Batal</button></div>
     <div id="status" role="status" aria-live="polite">Pilih titik: tekan "Lokasi saya", cari kota, atau ketuk peta.</div>
   </section>
 
@@ -163,6 +166,8 @@
       <button role="tab" aria-selected="false" data-t="off"><svg><use href="#i-off"/></svg><span>Offtaker</span></button>
       <button role="tab" aria-selected="false" data-t="kon"><svg><use href="#i-kon"/></svg><span>Konsumen</span></button>
       <button role="tab" aria-selected="false" data-t="lahan"><svg><use href="#i-lahan"/></svg><span>Lahan</span></button>
+      <button role="tab" aria-selected="false" data-t="tko"><svg><use href="#i-tko"/></svg><span>Takeover</span></button>
+      <button role="tab" aria-selected="false" data-t="rin"><svg><use href="#i-rin"/></svg><span>Rintis</span></button>
       <button role="tab" aria-selected="false" data-t="lap"><svg><use href="#i-lap"/></svg><span>Aksi</span><span class="cnt" id="rcnt">0</span></button>
       <i class="tsep" aria-hidden="true"></i>
       <button role="tab" aria-selected="false" data-t="wil"><svg><use href="#i-wil"/></svg><span>Wilayah</span></button>
@@ -234,6 +239,11 @@
     <div class="pane" id="p-kon" role="tabpanel" hidden>
       <div id="konout"><p class="empty">Pindai area untuk melihat penduduk dalam jangkauan, ukuran pasar konsumen per komoditas, dan pembeli akhir besar.</p></div>
     </div>
+
+    <!-- TAKEOVER -->
+    <div class="pane" id="p-tko" role="tabpanel" hidden><div id="tkout"></div></div>
+    <!-- RINTIS -->
+    <div class="pane" id="p-rin" role="tabpanel" hidden><div id="rinout"></div></div>
 
     <!-- LAPANGAN -->
     <div class="pane" id="p-lap" role="tabpanel" hidden>
@@ -377,5 +387,8 @@
 <script src="js/ovt.js?v=__BUILD__"></script>
 <script src="js/atlas.js?v=__BUILD__"></script>
 <script src="js/app.js?v=__BUILD__"></script>
+<script src="js/geo.js?v=__BUILD__"></script>
+<script src="js/takeover.js?v=__BUILD__"></script>
+<script src="js/rintis.js?v=__BUILD__"></script>
 </body>
 </html>

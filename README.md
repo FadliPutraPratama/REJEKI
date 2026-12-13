@@ -12,6 +12,9 @@ Bisa dibuka di laptop dan HP. Di HP pilih *Tambahkan ke layar utama* agar tampil
 
 ## Fitur
 
+- **Takeover lahan**: unggah/gambar poligon → skor kesiapan, profil fisik & iklim, 10 risiko, kesesuaian 23 komoditas, akses pasar, biaya perolehan, daftar periksa due diligence
+- **Rintis usaha**: worksheet 13 model usaha (unggas closed/open house/umbaran, lele & nila bioflok/RAS, hortikultura lahan/greenhouse/hidroponik) dengan asumsi bersumber, kecocokan lokasi, arus kas 5 tahun, IRR/NPV, harga impas, sensitivitas
+
 - **Peta tematik interaktif**: 6 peta dasar, 8 lapisan (kepadatan penduduk, celah layanan pasar, daya beli, kesesuaian lahan, tutupan lahan, elevasi, curah hujan, sawit & tambang) dengan legenda berkelas & porsi luas, opasitas, dan baca nilai sel; titik per kategori & peta panas per lensa
 - **Dasbor Ringkasan**: skor, sub-skor, metrik kunci, peringkat usaha tematik, sebaran per jarak
 - Tampilan imersif: rail ikon di laptop, peta layar penuh + bottom sheet di HP
@@ -34,6 +37,7 @@ Bisa dibuka di laptop dan HP. Di HP pilih *Tambahkan ke layar utama* agar tampil
 | `index.html` | Halaman & tata letak |
 | `css/rejeki.css` | Gaya tampilan (responsif) |
 | `js/app.js` | Logika aplikasi |
+| `js/geo.js`, `js/takeover.js`, `js/rintis.js` | Geometri poligon, analisis takeover lahan, worksheet Rintis |
 | `js/data.js` | Komoditas, jenis tempat, profil wilayah, konsumsi per kapita |
 | `js/tema.js` | Tema usaha, leksikon & klasifikasi model toko, produksi provinsi, konsumsi kab/kota |
 | `js/ovt.js` | Pembaca tile Overture Places |
