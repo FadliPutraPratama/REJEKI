@@ -1,0 +1,44 @@
+name: Bangun data OSM
+
+# Membangun ulang tile data OSM statis (pasar, offtaker, konsumen) untuk Jawa & Kalimantan
+# dari ekstrak Geofabrik. Jalan otomatis tiap Senin, atau manual dari tab Actions.
+on:
+  schedule:
+    - cron: '17 19 * * 0'   # Senin 02:17 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-osm
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install osmium
+      - name: Unduh ekstrak Geofabrik
+        run: |
+          mkdir -p /tmp/pbf
+          for r in java kalimantan; do
+            curl -fsSL --retry 3 -o /tmp/pbf/$r.osm.pbf https://download.geofabrik.de/asia/indonesia/$r-latest.osm.pbf
+            curl -fsSL --retry 3 -o /tmp/pbf/$r.poly https://download.geofabrik.de/asia/indonesia/$r.poly
+          done
+          ls -la /tmp/pbf
+      - name: Bangun tile
+        run: python3 scripts/build_osm.py data/osm /tmp/pbf/java.osm.pbf /tmp/pbf/kalimantan.osm.pbf
+      - name: Commit bila berubah
+        run: |
+          git config user.name "rejeki-bot"
+          git config user.email "rejeki-bot@users.noreply.github.com"
+          git add data/osm
+          if git diff --cached --quiet; then echo "Tidak ada perubahan"; exit 0; fi
+          git commit -m "Data OSM diperbarui $(date +%Y-%m-%d)"
+          git push

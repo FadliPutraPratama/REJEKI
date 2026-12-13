@@ -23,6 +23,8 @@ Aplikasi web statis (HTML/CSS/JS murni, tanpa build) untuk observasi pasar fisik
 - Naikkan nama cache SW otomatis lewat `__BUILD__` (jangan hardcode versi).
 - Data penduduk: `data/pop/` dibuat dari WorldPop `idn_pop_2025_CN_1km_R2025A_UA_v1.tif`, tile 120×120 sel Uint16 gzip; indeks di `data/pop/index.json`.
 
+- Data OSM: `data/osm/` dibangun oleh workflow `Bangun data OSM` (`scripts/build_osm.py`, Geofabrik java + kalimantan, tiap Senin atau manual). Jangan edit tangan. `js/osm.js` memakai tile ini dan jatuh ke Overpass di luar cakupan poligon.
+
 ## Arah pengembangan
 
 Lihat `docs/ROADMAP.md`.

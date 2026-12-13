@@ -311,10 +311,13 @@ async function scan(){
     } else {S.searchR=R; S.area=Math.PI*R*R}
     status(`Memindai ${S.mode==='time'?S.minutes+' menit':R+' km'}: OpenStreetMap${CFG.useMB&&CFG.mbToken?' + Mapbox':''}…`); prog(12);
     const useMB=CFG.useMB&&CFG.mbToken;
+    // OSM: pakai data statis REJEKI (Jawa & Kalimantan, diperbarui mingguan) bila tersedia, selain itu Overpass langsung
+    const loc=CFG.useOSM?window.REJEKI_OSM.scan(lat,lng,R).catch(()=>null):Promise.resolve(null);
+    loc.then(l=>{S.osmSrc=l?'lokal '+l.built:'Overpass'});
     const jobs=[
-      CFG.useOSM?overpass(qMain(lat,lng,R)):Promise.resolve(null),
+      CFG.useOSM?loc.then(l=>l?l.main:overpass(qMain(lat,lng,R))):Promise.resolve(null),
       useMB?mbSearch(lat,lng,R,p=>prog(12+p*70)):Promise.resolve(null),
-      CFG.useOSM?overpass(qCons(lat,lng,R)):Promise.resolve(null),
+      CFG.useOSM?loc.then(l=>l?l.cons:overpass(qCons(lat,lng,R))):Promise.resolve(null),
       useMB?mbText(lat,lng,R):Promise.resolve(null),
       CFG.usePop?popSum(lat,lng,R):Promise.resolve(null),
     ];
@@ -344,8 +347,10 @@ async function scan(){
       const base={lat:la,lng:lo,tags:t,src:'osm',osm:`https://www.openstreetmap.org/${e.type}/${e.id}`,phone:t.phone||t['contact:phone']||'',web:t.website||'',id:'o'+e.type[0]+e.id};
       if(isMarketTag(t,name)){const type=marketType(t,name);addM({...base,name:name||'Pasar tanpa nama',type,kind:type==='modern'||(t.shop&&t.amenity!=='marketplace'&&type!=='induk')?'pedagang':'pasar'})}
       else{ if(!name&&!t.harbour&&t.landuse!=='port') continue;
+        if(/^(restaurant|cafe|fast_food|food_court|place_of_worship|school|bank|fuel)$/.test(t.amenity||'')||(t.shop&&!/^(wholesale|farm|agrarian)$/.test(t.shop))||t.tourism) continue;
         const txt=[name,t.industrial,t.product,t.man_made,t.harbour?'harbour':'',t.landuse==='port'?'port':'',t.amenity==='ferry_terminal'?'ferry':'',t.operator].filter(Boolean).join(' ');
-        addO({...base,name:name||'Pelabuhan',ot:offType(txt)}) }
+        const ot=offType(txt); if(ot==='industri'&&JUNK.test(name)) continue;
+        addO({...base,name:name||'Pelabuhan',ot}) }
     }}
     // Mapbox
     if(mb.value){for(const {cat,f,cats} of mb.value){
@@ -400,7 +405,7 @@ async function scan(){
     renderAll();
     const nP=S.markets.filter(m=>m.kind==='pasar').length;
     const wait=NAMES.filter((n,i)=>!RS[n]&&jobs[i].active).map(n=>LBL[n]);
-    status(`${nP} pasar, ${S.markets.length-nP} pedagang/grosir, ${S.offs.length} offtaker & mitra, ${S.cons.length} konsumen besar${S.pop?', ±'+fmtBig(S.pop.total)+' penduduk':''}.${wait.length?' Masih memuat: '+wait.join(', ')+'…':''}${final&&warn.length?' Peringatan: '+warn.join('; ')+'.':''}`, final&&warn.length>0&&!S.markets.length);
+    status(`${nP} pasar, ${S.markets.length-nP} pedagang/grosir, ${S.offs.length} offtaker & mitra, ${S.cons.length} konsumen besar${S.pop?', ±'+fmtBig(S.pop.total)+' penduduk':''}.${wait.length?' Masih memuat: '+wait.join(', ')+'…':''}${final&&S.osmSrc?' Data OSM: '+S.osmSrc+'.':''}${final&&warn.length?' Peringatan: '+warn.join('; ')+'.':''}`, final&&warn.length>0&&!S.markets.length);
     };
     await new Promise(res=>{let left=jobs.length;jobs.forEach((p,i)=>p.then(v=>{RS[NAMES[i]]={status:'fulfilled',value:v}},e=>{RS[NAMES[i]]={status:'rejected',reason:e}}).finally(()=>{left--;if(tok!==scanTok){if(!left)res();return}prog(100-left*15);build(!left);if(!left)res()}))});
     if(tok!==scanTok) return;

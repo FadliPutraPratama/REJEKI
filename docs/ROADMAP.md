@@ -11,6 +11,10 @@ Tujuan: alat yang efisien dan informatif untuk menemukan **di mana menjual, kepa
 ## Sudah ada (v3.0)
 - Tiga lensa + skor REJEKI, estimasi penduduk & pasar konsumen, konsumen besar, offtaker per peran, cocokkan bisnis, rute, survei harga, AI, PWA.
 
+## Infrastruktur data
+- `data/pop/` — penduduk WorldPop 2025 (statis).
+- `data/osm/` — POI OSM Jawa & Kalimantan, dibangun ulang otomatis tiap Senin dari Geofabrik. Tambah wilayah: tambahkan nama ekstrak Geofabrik di `.github/workflows/build-osm.yml`.
+
 ## Berikutnya (prioritas)
 | # | Fitur | Lensa | Catatan |
 |---|---|---|---|

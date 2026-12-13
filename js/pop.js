@@ -67,5 +67,5 @@ window.REJEKI_POP = (() => {
     return out;
   }
 
-  return { sum, index };
+  return { sum, index, gunzip };
 })();
