@@ -448,3 +448,4 @@ ul.chk{list-style:none;padding:0;margin:4px 0}ul.chk li{padding:3px 0;font-size:
 .hb .ht .stk{position:absolute;inset:0;height:auto!important;background:none;border-radius:3px}
 .hb .ht .stk i{position:static;border-radius:0}
 .leaflet-container.drawing .leaflet-marker-icon:not(.vtxm),.leaflet-container.drawing .leaflet-interactive,.leaflet-container.drawing .marker-cluster{pointer-events:none!important}
+.rverd{margin-left:8px;font-size:12px;vertical-align:middle}.t tr.core td:first-child{font-weight:600}

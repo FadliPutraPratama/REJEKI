@@ -2,7 +2,8 @@
    Zip ditulis/dibaca sendiri; kompresi memakai CompressionStream/DecompressionStream bawaan browser.
    API: REJEKI_XLSX.write(sheets) → Promise<Blob>, REJEKI_XLSX.read(file|ArrayBuffer) → Promise<{names, sheets:{nama: baris[][]}}>.
    Lembar: {name, rows:[[sel]], cols:[lebar], freeze:nBaris, valid:[{ref, list:[..]}]}.
-   Sel: angka | teks | null | {v, s, f}. Gaya s: h judul kolom, b tebal, n #.##0, nb tebal #.##0, p persen, d desimal, in isian (kuning), t judul, m catatan abu. */
+   Lembar juga: protect (kunci sel non-isian), cf (format bersyarat teks), valid ({ref, list} atau {ref, min, max}), tab (warna).
+   Sel: angka | teks | null | {v, s, f}. Gaya s: lihat SDEF (in* = isian kuning tidak terkunci, f/n/p/d = rumus putih, g* = data abu). */
 (() => {
 const enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -60,28 +61,33 @@ async function unzip(buf){
 /* ---------- tulis ---------- */
 const xe = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const colL = i => { let s = ''; i++; while (i > 0){ const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
-const ST = {'': 0, h: 1, b: 2, n: 3, nb: 4, p: 5, in: 6, t: 7, m: 8, d: 9, inn: 10};
+/* Gaya sel. Kuning = isian (tidak terkunci), putih bergaris = rumus (terkunci), abu = data tetap dari REJEKI. */
+const NF = {n: 164, p: 165, d: 166, d1: 167};
+const NFX = `<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0;[Red]-#,##0"/><numFmt numFmtId="165" formatCode="0.0%;[Red]-0.0%"/><numFmt numFmtId="166" formatCode="#,##0.00;[Red]-#,##0.00"/><numFmt numFmtId="167" formatCode="0.0"/></numFmts>`;
+// font: 0 biasa, 1 tebal, 2 judul, 3 catatan, 4 putusan, 5 bagian
+const FONTS = `<fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="15"/><color rgb="FF0B5D63"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF5F6B7A"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FF0B5D63"/><name val="Calibri"/></font></fonts>`;
+// fill: 2 kuning isian, 3 judul kolom, 4 abu data REJEKI
+const FILLS = `<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF1B8"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEDEE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDEFF2"/><bgColor indexed="64"/></patternFill></fill></fills>`;
+const bd = c => `<left style="thin"><color rgb="${c}"/></left><right style="thin"><color rgb="${c}"/></right><top style="thin"><color rgb="${c}"/></top><bottom style="thin"><color rgb="${c}"/></bottom><diagonal/>`;
+const BORDERS = `<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border>${bd('FFD4B106')}</border><border>${bd('FFD0D5DD')}</border></borders>`;
+const SDEF = {
+  '': {}, t: {font: 2}, sec: {font: 5}, m: {font: 3}, mw: {font: 3, wrap: 1}, h: {font: 1, fill: 3, border: 2, wrap: 1}, b: {font: 1}, w: {wrap: 1},
+  f: {border: 2}, fb: {border: 2, font: 1}, fw: {border: 2, wrap: 1}, n: {num: 'n', border: 2}, nb: {num: 'n', border: 2, font: 1}, p: {num: 'p', border: 2}, pb: {num: 'p', border: 2, font: 1},
+  d: {num: 'd', border: 2}, db: {num: 'd', border: 2, font: 1}, d1: {num: 'd1', border: 2},
+  in: {fill: 2, border: 1, font: 1, open: 1}, inn: {num: 'n', fill: 2, border: 1, font: 1, open: 1}, inw: {fill: 2, border: 1, open: 1, wrap: 1},
+  g: {fill: 4, border: 2}, gn: {num: 'n', fill: 4, border: 2}, gp: {num: 'p', fill: 4, border: 2}, gd: {num: 'd', fill: 4, border: 2}, gw: {fill: 4, border: 2, wrap: 1},
+  v: {font: 4, border: 2, center: 1},
+};
+const SKEYS = Object.keys(SDEF), ST = Object.fromEntries(SKEYS.map((k, i) => [k, i]));
+const XF = k => { const o = SDEF[k], nf = o.num ? NF[o.num] : 0, al = o.wrap || o.center ? `<alignment${o.wrap ? ' wrapText="1" vertical="top"' : ''}${o.center ? ' horizontal="center" vertical="center"' : ''}/>` : '';
+  return `<xf numFmtId="${nf}" fontId="${o.font || 0}" fillId="${o.fill || 0}" borderId="${o.border || 0}" xfId="0"${nf ? ' applyNumberFormat="1"' : ''}${o.font ? ' applyFont="1"' : ''}${o.fill ? ' applyFill="1"' : ''}${o.border ? ' applyBorder="1"' : ''}${al ? ' applyAlignment="1"' : ''}${o.open ? ' applyProtection="1"' : ''}>${al}${o.open ? '<protection locked="0"/>' : ''}</xf>`; };
+// format bersyarat: 0 hijau, 1 merah, 2 kuning
+const DXF = `<dxfs count="3"><dxf><font><b/><color rgb="FF166534"/></font><fill><patternFill><bgColor rgb="FFE3F4E8"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FF9A3412"/></font><fill><patternFill><bgColor rgb="FFFDE3DC"/></patternFill></fill></dxf><dxf><font><b/><color rgb="FF8A5A00"/></font><fill><patternFill><bgColor rgb="FFFDF1D6"/></patternFill></fill></dxf></dxfs>`;
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="0.0%"/><numFmt numFmtId="166" formatCode="#,##0.00"/></numFmts>
-<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF0B5D63"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF6B7280"/><name val="Calibri"/></font></fonts>
-<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF1B8"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEDEE"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFD4B106"/></left><right style="thin"><color rgb="FFD4B106"/></right><top style="thin"><color rgb="FFD4B106"/></top><bottom style="thin"><color rgb="FFD4B106"/></bottom><diagonal/></border></borders>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${NFX}${FONTS}${FILLS}${BORDERS}
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="11">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment wrapText="1" vertical="center"/></xf>
-<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
-<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
-<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment wrapText="0"/></xf>
-<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
-</cellXfs>
-<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+<cellXfs count="${SKEYS.length}">${SKEYS.map(XF).join('')}</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>${DXF}
 </styleSheet>`;
 
 function sheetXml(sh){
@@ -89,7 +95,7 @@ function sheetXml(sh){
     const cells = (r || []).map((c, ci) => {
       if (c == null || c === '') return '';
       const o = typeof c === 'object' ? c : {v: c}, ref = colL(ci) + (ri + 1), s = ST[o.s || ''] || 0, sa = s ? ` s="${s}"` : '';
-      if (o.f) return `<c r="${ref}"${sa}><f>${xe(o.f)}</f>${typeof o.v === 'number' && isFinite(o.v) ? `<v>${o.v}</v>` : ''}</c>`;
+      if (o.f) return typeof o.v === 'string' ? `<c r="${ref}"${sa} t="str"><f>${xe(o.f)}</f><v>${xe(o.v)}</v></c>` : `<c r="${ref}"${sa}><f>${xe(o.f)}</f>${typeof o.v === 'number' && isFinite(o.v) ? `<v>${o.v}</v>` : ''}</c>`;
       if (typeof o.v === 'number') return isFinite(o.v) ? `<c r="${ref}"${sa}><v>${o.v}</v></c>` : '';
       if (typeof o.v === 'boolean') return `<c r="${ref}"${sa} t="b"><v>${o.v ? 1 : 0}</v></c>`;
       if (o.v == null || o.v === '') return s ? `<c r="${ref}"${sa}/>` : '';
@@ -99,9 +105,14 @@ function sheetXml(sh){
   }).join('');
   const fz = sh.freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : '';
   const cols = sh.cols ? `<cols>${sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
-  const dv = sh.valid?.length ? `<dataValidations count="${sh.valid.length}">${sh.valid.map(d => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${d.ref}"><formula1>"${xe(d.list.join(','))}"</formula1></dataValidation>`).join('')}</dataValidations>` : '';
+  const dvx = d => d.list ? `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${d.ref}"><formula1>"${xe(d.list.join(','))}"</formula1></dataValidation>`
+    : `<dataValidation type="decimal" ${d.max != null ? 'operator="between"' : 'operator="greaterThanOrEqual"'} allowBlank="1" showErrorMessage="1" errorTitle="Angka tidak valid" error="${xe(d.msg || 'Isi angka' + (d.max != null ? ` ${d.min ?? 0}–${d.max}` : ` ≥ ${d.min ?? 0}`))}" sqref="${d.ref}"><formula1>${d.min ?? 0}</formula1>${d.max != null ? `<formula2>${d.max}</formula2>` : ''}</dataValidation>`;
+  const dv = sh.valid?.length ? `<dataValidations count="${sh.valid.length}">${sh.valid.map(dvx).join('')}</dataValidations>` : '';
+  let pri = 1; const cf = (sh.cf || []).map(c => `<conditionalFormatting sqref="${c.ref}">${c.rules.map(r => `<cfRule type="containsText" dxfId="${r.dxf}" priority="${pri++}" operator="containsText" text="${xe(r.text)}"><formula>NOT(ISERROR(SEARCH("${xe(r.text)}",${c.ref.split(':')[0].replace(/\$/g, '')})))</formula></cfRule>`).join('')}</conditionalFormatting>`).join('');
+  const prot = sh.protect ? '<sheetProtection sheet="1" objects="1" scenarios="1" formatCells="0" formatColumns="0" formatRows="0" selectLockedCells="0" selectUnlockedCells="0"/>' : '';
+  const tab = sh.tab ? `<sheetPr><tabColor rgb="${sh.tab}"/></sheetPr>` : '';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${fz}${cols}<sheetData>${rows}</sheetData>${dv}</worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${tab}${fz}${cols}<sheetData>${rows}</sheetData>${prot}${cf}${dv}</worksheet>`;
 }
 
 async function write(sheets){

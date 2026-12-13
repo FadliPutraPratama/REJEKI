@@ -1,5 +1,14 @@
 # Catatan perubahan
 
+## 13-12-2026 — v3.5 Rintis: studi kelayakan & Excel hidup
+- **Excel kini model hidup**: sel kuning diisi manual, sel putih adalah rumus Excel yang langsung menghitung ulang (Excel, Google Sheets, LibreOffice). Lembar dikunci tanpa kata sandi agar rumus aman; isian diberi validasi angka/daftar. 15 lembar: Petunjuk, Keputusan, Asumsi, Perhitungan (dengan kolom "Cara hitung"), Investasi, Jadwal Siklus, Arus Kas 60 bulan, Laba Rugi, Pembiayaan, Sensitivitas, Teknis, Lokasi & Pasar, Perizinan & Risiko, Skenario, Sumber & Metode.
+- **Angka aplikasi = angka Excel**: tiap model ditulis sekali sebagai rumus lalu dipakai aplikasi dan diterjemahkan ke Excel; diuji 11 model (±19 ribu rumus) cocok dengan perhitungan ulang LibreOffice.
+- **Kriteria kelayakan standar** di aplikasi & Excel: NPV, IRR, Net B/C (tahunan), Gross B/C, R/C, balik modal (kas kumulatif & terdiskonto), harga & volume impas, margin keamanan, ROI, nilai pengganti, DSCR. Kesimpulan otomatis LAYAK / LAYAK BERSYARAT / TIDAK LAYAK.
+- **Pembiayaan**: porsi pinjaman, bunga (KUR 6% efektif), tenor, masa tenggang → angsuran, total bunga, dana sendiri, DSCR per tahun; garis kas setelah pinjaman di grafik.
+- **Indikator teknis per komoditas** dengan acuan bersumber: Indeks Performa & ADG broiler, HDP & FCR telur, SR & biomassa ikan, produktivitas vs ATAP nasional.
+- Pajak & tingkat diskonto pindah ke kelompok asumsi *Keuangan & pembiayaan*. Status perizinan di Excel ikut terbaca saat diunggah. File lama tetap bisa diunggah.
+- Skenario mencatat kesimpulan kelayakan; balik modal kini dihitung dari kas kumulatif (termasuk masa pembangunan & modal kerja).
+
 ## 13-12-2026 — v3.4.1 Rintis ⇄ Excel
 - Baru: worksheet **Rintis bisa diunduh sebagai Excel (.xlsx)** dan **diunggah kembali**. Lembar *Asumsi* berisi semua angka dengan kolom Nilai berwarna kuning (pilihan model, pola usaha & komoditas berupa daftar tarik-turun), bawaan REJEKI, dan sumbernya. Ubah di Excel, Google Sheets, atau LibreOffice, lalu unggah: asumsi, nama skenario, pajak, diskonto, dan lahan tersedia langsung dipakai menghitung ulang.
 - File juga memuat lembar *Ringkasan* (KPI, investasi, struktur biaya), *Laba Rugi* 5 tahun & tahun stabil (dengan rumus), *Arus Kas* 60 bulan (dengan rumus kumulatif), *Analisis* (kecocokan lokasi, sensitivitas, serapan pasar), *Skenario* tersimpan, dan *Daftar kode*.
