@@ -23,12 +23,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install osmium
-      - name: Unduh ekstrak Geofabrik
+      - run: pip install osmium && sudo apt-get install -y -q aria2
+      - name: Unduh ekstrak Geofabrik (unduhan paralel)
         run: |
           mkdir -p /tmp/pbf
           for r in java kalimantan; do
-            curl -fsSL --retry 3 -o /tmp/pbf/$r.osm.pbf https://download.geofabrik.de/asia/indonesia/$r-latest.osm.pbf
+            URL=$(curl -fsSIL -o /dev/null -w '%{url_effective}' https://download.geofabrik.de/asia/indonesia/$r-latest.osm.pbf)
+            echo "$r -> $URL"
+            aria2c -q -x 8 -s 8 -k 8M --retry-wait=5 --max-tries=5 -d /tmp/pbf -o $r.osm.pbf "$URL"
             curl -fsSL --retry 3 -o /tmp/pbf/$r.poly https://download.geofabrik.de/asia/indonesia/$r.poly
           done
           ls -la /tmp/pbf
@@ -41,4 +43,5 @@ jobs:
           git add data/osm
           if git diff --cached --quiet; then echo "Tidak ada perubahan"; exit 0; fi
           git commit -m "Data OSM diperbarui $(date +%Y-%m-%d)"
+          git pull --rebase origin main
           git push

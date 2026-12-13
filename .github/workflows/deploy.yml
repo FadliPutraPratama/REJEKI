@@ -35,7 +35,7 @@ jobs:
       - name: Siapkan folder situs (cap versi build)
         run: |
           mkdir -p _site
-          cp -r index.html manifest.webmanifest sw.js .nojekyll css js data icons _site/
+          cp -r index.html manifest.webmanifest sw.js .nojekyll css js data icons vendor _site/
           SHA="${GITHUB_SHA::7}"
           DATE="$(TZ=Asia/Jakarta date '+%d-%m-%Y %H:%M WIB')"
           sed -i "s/__BUILD__/${SHA}/g; s/__DATE__/${DATE}/g" _site/index.html _site/sw.js

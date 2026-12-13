@@ -10,4 +10,5 @@
 - Tampilan HP diperbaiki: tab sticky, kontrol peta bisa digeser, tema terang/gelap.
 - Deploy otomatis ke GitHub Pages via GitHub Actions; versi build tampil di tab Atur.
 - Data OSM statis Jawa & Kalimantan (dibangun mingguan dari Geofabrik oleh GitHub Actions) sehingga pindai tidak bergantung pada server Overpass; Overpass hanya cadangan di luar cakupan.
+- Library peta (Leaflet dll.) disimpan di situs sendiri (`vendor/`), tidak lagi dari CDN: tidak terblokir ad-blocker dan bisa offline.
 - Pindai progresif: hasil tampil per sumber (penduduk instan, OSM/Mapbox menyusul); Overpass dengan 4 server cadangan, batas waktu 40 detik, dan cache 24 jam.

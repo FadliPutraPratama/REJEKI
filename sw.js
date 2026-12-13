@@ -3,7 +3,7 @@
    - Tile penduduk & library CDN: cache-first (tidak berubah).
    - Data API (Overpass, Mapbox, Google, Anthropic): tidak di-cache. */
 const V='rejeki-__BUILD__';
-const SHELL=['./','index.html','css/rejeki.css','js/config.js','js/data.js','js/pop.js','js/osm.js','js/app.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','data/pop/index.json'];
+const SHELL=['./','index.html','css/rejeki.css','js/config.js','js/data.js','js/pop.js','js/osm.js','js/app.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','data/pop/index.json','vendor/leaflet/leaflet.js','vendor/leaflet/leaflet.css','vendor/leaflet/leaflet.markercluster.js','vendor/leaflet/MarkerCluster.css','vendor/leaflet/leaflet-heat.js','vendor/marked.min.js','vendor/purify.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!=='rejeki-pop').map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

@@ -5,7 +5,7 @@ Aplikasi web statis (HTML/CSS/JS murni, tanpa build) untuk observasi pasar fisik
 ## Alur update (wajib setiap perubahan)
 
 1. Clone/pull repo `FadliPutraPratama/REJEKI` (branch `main`).
-2. Edit file. Jaga tanpa build step; library hanya dari cdnjs/jsdelivr.
+2. Edit file. Jaga tanpa build step. Library pihak ketiga disimpan di `vendor/` (bukan CDN) agar tidak terblokir ad-blocker dan bisa offline.
 3. Cek: `for f in js/*.js sw.js; do node --check "$f"; done`
 4. Tambahkan entri di `CHANGELOG.md` (tanggal, ringkas, Bahasa Indonesia).
 5. Commit dengan pesan Bahasa Indonesia yang jelas, push ke `main`.
