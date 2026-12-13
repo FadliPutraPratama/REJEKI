@@ -32,6 +32,19 @@ Tujuan: alat yang efisien dan informatif untuk menemukan **di mana menjual, kepa
 | 8 | Mode kunjungan lapangan: daftar periksa per pasar, foto, harga, kontak | Lapangan | offline-first |
 | 9 | Ekspor laporan PDF bermerek per titik | Semua | |
 
+## Sudah ada (v3.2)
+- Atlas lahan & iklim 1 km, tren cuaca NASA POWER, kesesuaian 23 komoditas, lapisan peta, kantong konsumen & pekerja perusahaan. Lihat `docs/METODE.md`.
+
+## Berikutnya untuk lahan & demografi
+| # | Fitur | Catatan |
+|---|---|---|
+| L1 | NDVI musiman Sentinel-2 (produktivitas & pola tanam) | Planetary Computer / GEE di Actions |
+| L2 | Frekuensi genangan (JRC Global Surface Water) & risiko banjir | tambahkan pita atlas |
+| L3 | CHIRPS 5 km untuk tren hujan lebih detail & awal musim hujan | prapengolahan di Actions |
+| L4 | Proyeksi iklim 2030–2050 (CMIP6) | cek lisensi sumber |
+| L5 | Jumlah bangunan (Google Open Buildings) → rumah tangga & perumahan baru | data besar, potong per wilayah |
+| L6 | Batas resmi konsesi kebun/tambang & gambut (KLHK, ESDM One Map) | cek ketersediaan & lisensi |
+
 ## Berikutnya untuk usaha tematik
 | # | Fitur | Catatan |
 |---|---|---|

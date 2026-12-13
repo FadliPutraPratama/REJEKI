@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: ["Bangun data OSM", "Bangun data Overture"]
+    workflows: ["Bangun data OSM", "Bangun data Overture", "Bangun atlas lahan & iklim"]
     types: [completed]
   workflow_dispatch:
 

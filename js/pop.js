@@ -67,5 +67,26 @@ window.REJEKI_POP = (() => {
     return out;
   }
 
-  return { sum, index, gunzip };
+  /** Sel penduduk di dalam area: {lat:[], lng:[], v:[], res}. Untuk peta panas & kantong penduduk. */
+  async function cells(bbox, classify) {
+    const m = await index();
+    const { lon0, lat0, res, tile: T } = m;
+    const r0 = Math.max(0, Math.floor((lat0 - bbox.n) / res)), r1 = Math.min(m.rows - 1, Math.floor((lat0 - bbox.s) / res));
+    const c0 = Math.max(0, Math.floor((bbox.w - lon0) / res)), c1 = Math.min(m.cols - 1, Math.floor((bbox.e - lon0) / res));
+    const out = { lat: [], lng: [], v: [], r: [], c: [], res };
+    const need = [];
+    for (let ti = Math.floor(r0 / T); ti <= Math.floor(r1 / T); ti++)
+      for (let tj = Math.floor(c0 / T); tj <= Math.floor(c1 / T); tj++) { const k = ti + '_' + tj; if (m.tiles[k]) need.push([ti, tj, k]); }
+    const data = await Promise.all(need.map(([, , k]) => tile(k)));
+    need.forEach(([ti, tj], n) => {
+      const a = data[n];
+      const rs = Math.max(r0, ti * T), re = Math.min(r1, ti * T + T - 1), cs = Math.max(c0, tj * T), ce = Math.min(c1, tj * T + T - 1);
+      for (let r = rs; r <= re; r++) { const lat = lat0 - (r + 0.5) * res, row = (r - ti * T) * T - tj * T;
+        for (let c = cs; c <= ce; c++) { const v = a[row + c]; if (!v) continue; const lng = lon0 + (c + 0.5) * res; if (!classify(lat, lng)) continue;
+          out.lat.push(lat); out.lng.push(lng); out.v.push(v); out.r.push(r); out.c.push(c); } }
+    });
+    return out;
+  }
+
+  return { sum, cells, index, gunzip };
 })();

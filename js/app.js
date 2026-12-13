@@ -2,7 +2,7 @@
 (() => {
 const {COMM,CM,TYPE_DEF,OFF_TYPES,OT,MB_MARKET,MB_OFF,MB_FALLBACK_OT,REGIONS,SEED,OPP,PRICE_LINKS,CONS_TYPES,CT,CONSUMPTION,CONS_SRC} = window.PPDATA;
 const POP = window.REJEKI_POP;
-const TEMA = window.REJEKI_TEMA, OVT = window.REJEKI_OVT;
+const TEMA = window.REJEKI_TEMA, OVT = window.REJEKI_OVT, ATLAS = window.REJEKI_ATLAS, LAHAN = window.REJEKI_LAHAN;
 const {THEMES,TH,MM,LEGACY}=TEMA;
 
 /* ---------- util ---------- */
@@ -35,7 +35,7 @@ const TODAY_PAS=(()=>{const n=new Date();const d=Math.round((Date.UTC(n.getFullY
 const HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date().getDay()];
 
 /* ---------- konfigurasi ---------- */
-const CFG = Object.assign({mbToken:window.PP_MAPBOX_DEFAULT||'',useOSM:true,useOVT:true,useMB:true,usePop:true,tema:'petelur',units:{},mbDepth:'standar',gkey:LS.get('gkey',''),akey:'',amodel:'claude-sonnet-5-5',cluster:true,heat:false,showCons:true,theme:'',prices:{},biz:{role:'jual',comm:'sayur',kw:'',cons:true}}, LS.get('cfg',{}));
+const CFG = Object.assign({mbToken:window.PP_MAPBOX_DEFAULT||'',useOSM:true,useOVT:true,useAtlas:true,lahanCrop:'padi',useMB:true,usePop:true,tema:'petelur',units:{},mbDepth:'standar',gkey:LS.get('gkey',''),akey:'',amodel:'claude-sonnet-5-5',cluster:true,heat:false,showCons:true,theme:'',prices:{},biz:{role:'jual',comm:'sayur',kw:'',cons:true}}, LS.get('cfg',{}));
 if(!CFG.mbToken) CFG.mbToken=window.PP_MAPBOX_DEFAULT||'';
 if(!CFG.prices) CFG.prices={};
 const saveCfg=()=>LS.set('cfg',CFG);
@@ -288,7 +288,7 @@ async function fetchIso(){
 }
 
 /* ---------- penduduk dalam jangkauan ---------- */
-async function popSum(lat,lng,R){
+function areaCls(lat,lng,R){
   const dLat=R/111.32, dLng=R/(111.32*Math.cos(rad(lat)));
   const bbox={n:lat+dLat,s:lat-dLat,w:lng-dLng,e:lng+dLng};
   let cls;
@@ -296,8 +296,11 @@ async function popSum(lat,lng,R){
     const fs=S.iso.features.slice().sort((a,b)=>a.properties.contour-b.properties.contour);
     cls=(a,b)=>{for(const f of fs) if(inPoly([b,a],f.geometry)) return f.properties.contour; return 0};
   } else cls=(a,b)=>{const d=hav(lat,lng,a,b); return d<=R?RINGS.find(r=>d<=r):0};
-  return POP.sum(bbox,cls);
+  return {bbox,cls};
 }
+async function popSum(lat,lng,R){const {bbox,cls}=areaCls(lat,lng,R);return POP.sum(bbox,cls)}
+async function popCells(lat,lng,R){const {bbox,cls}=areaCls(lat,lng,R);return POP.cells(bbox,cls)}
+async function atlasCells(lat,lng,R){const {bbox,cls}=areaCls(lat,lng,R);return ATLAS.cells(bbox,cls)}
 
 /* ---------- PINDAI ---------- */
 let scanTok=0;
@@ -328,12 +331,18 @@ async function scan(){
       useMB?mbText(lat,lng,R):Promise.resolve(null),
       CFG.usePop?popSum(lat,lng,R):Promise.resolve(null),
       CFG.useOVT?OVT.around(lat,lng,R):Promise.resolve(null),
+      CFG.useAtlas?atlasCells(lat,lng,R):Promise.resolve(null),
+      CFG.usePop?popCells(lat,lng,R):Promise.resolve(null),
     ];
-    [CFG.useOSM,useMB,CFG.useOSM,useMB,CFG.usePop,CFG.useOVT].forEach((a,i)=>jobs[i].active=!!a);
-    const NAMES=['osm','mb','dem','mbt','pop','ovt'], LBL={osm:'OSM pasar & industri',mb:'Mapbox',dem:'OSM konsumen',mbt:'Mapbox SPPG/katering',pop:'penduduk',ovt:'Overture toko & usaha'};
+    [CFG.useOSM,useMB,CFG.useOSM,useMB,CFG.usePop,CFG.useOVT,CFG.useAtlas,CFG.usePop].forEach((a,i)=>jobs[i].active=!!a);
+    const NAMES=['osm','mb','dem','mbt','pop','ovt','atlas','popc'], LBL={osm:'OSM pasar & industri',mb:'Mapbox',dem:'OSM konsumen',mbt:'Mapbox SPPG/katering',pop:'penduduk',ovt:'Overture toko & usaha',atlas:'atlas lahan & iklim',popc:'sel penduduk'};
+    if(CFG.useAtlas) climateFetch(lat,lng).then(()=>{if(tok===scanTok){renderLahan();renderTema()}}).catch(()=>{});
     const RS={}; let first=true;
     const build=final=>{
     const osm=RS.osm||{}, mb=RS.mb||{}, dem=RS.dem||{}, mbt=RS.mbt||{}, pop=RS.pop||{}, ovt=RS.ovt||{};
+    S.atlas=RS.atlas?.value||null; S.popc=RS.popc?.value||null; S.land=null;
+    const demo=[]; const addD=(base,name,d,extra)=>{if(demo.some(x=>norm(x.name)===norm(name)&&hav(x.lat,x.lng,base.lat,base.lng)<0.4))return true;demo.push({...base,...(extra||{}),name,dt:d.id});return true};
+    const demoRoute=(base,name,hints,extra)=>{const d=LAHAN.classifyDemo(name,hints);return d?addD(base,name,d,extra):false};
     warn.length=0;
     if(CFG.useOSM&&osm.status==='rejected') warn.push('OpenStreetMap (pasar) tidak merespons');
     if(CFG.useOSM&&dem.status==='rejected') warn.push('OpenStreetMap (konsumen) tidak merespons');
@@ -357,6 +366,8 @@ async function scan(){
       const t=e.tags||{}, name=(t.name||t['name:id']||'').trim(), la=e.lat??e.center?.lat, lo=e.lon??e.center?.lon;
       if(la==null||seen.has(e.type+e.id)) continue; seen.add(e.type+e.id);
       const base={lat:la,lng:lo,tags:t,src:'osm',osm:`https://www.openstreetmap.org/${e.type}/${e.id}`,phone:t.phone||t['contact:phone']||'',web:t.website||'',id:'o'+e.type[0]+e.id};
+      if(name&&(t.landuse==='residential'||t.landuse==='quarry'||t.amenity==='university'||t.amenity==='college'||t.landuse==='industrial')){const d=LAHAN.classifyDemo(name,['landuse:'+t.landuse,'amenity:'+t.amenity]);if(d){addD(base,name,d,{ha:+t._ha||0});if(t.landuse==='residential'||t.landuse==='quarry'||d.id!=='industri')continue}}
+      else if(name&&!t.shop&&!t.amenity&&demoRoute(base,name,[],{ha:+t._ha||0})&&!/pabrik|pks|mill/i.test(name)) continue;
       if(name&&t.amenity!=='marketplace'&&!PASAR_N.test(name)&&!/^(supermarket|convenience)$/.test(t.shop||'')&&routeModel(base,name,osmHints(t))) continue;
       if(isMarketTag(t,name)){const type=marketType(t,name);addM({...base,name:name||'Pasar tanpa nama',type,kind:type==='modern'||(t.shop&&t.amenity!=='marketplace'&&type!=='induk')?'pedagang':'pasar'})}
       else{ if(!name&&!t.harbour&&t.landuse!=='port') continue;
@@ -391,6 +402,7 @@ async function scan(){
     if(ovt.value){for(const v of ovt.value.items){
       const base={id:v.id,lat:v.lat,lng:v.lng,src:'overture',phone:v.phone||'',tags:{},cat:v.cat};
       if(/^(farmers_market|market|public_market|night_market)$/.test(v.cat)||/^pasar\b/i.test(v.name)){const type=v.cat==='night_market'?'malam':marketType({},v.name);addM({...base,name:v.name,type,kind:type==='modern'?'pedagang':'pasar'});continue}
+      if(/college_university|b2b_mining|dormitory/.test(v.cat)||LAHAN.classifyDemo(v.name,[])){if(demoRoute(base,v.name,[v.cat])&&!/pabrik|pks|mill/i.test(v.name))continue}
       if(routeModel(base,v.name,[v.cat])) continue;
       if(/^(wholesale_grocer|wholesaler)$/.test(v.cat)||/^(grosir|pusat grosir)/i.test(v.name)) addM({...base,name:v.name,type:'grosir',kind:'pedagang'});
     }}
@@ -411,6 +423,7 @@ async function scan(){
       for(const e of els){ if(e.type==='count') continue;
         const t=e.tags||{}, name=(t.name||'').trim(), la=e.lat??e.center?.lat, lo=e.lon??e.center?.lon;
         if(la==null||!name||seen.has(e.type+e.id)) continue; seen.add(e.type+e.id);
+        if(/^(university|college)$/.test(t.amenity||'')) addD({lat:la,lng:lo,src:'osm',id:'d'+e.type[0]+e.id,phone:t.phone||''},name,LAHAN.DEMO[0]);
         const ct=consType(t,name); if(!ct) continue;
         addC({id:'k'+e.type[0]+e.id,name,lat:la,lng:lo,ct,src:'osm',osm:`https://www.openstreetmap.org/${e.type}/${e.id}`,phone:t.phone||t['contact:phone']||'',web:t.website||'',tags:t,stars:t.stars||'',beds:t.beds||t['capacity:beds']||'',rooms:t.rooms||''});
       }
@@ -427,6 +440,7 @@ async function scan(){
     S.cons.forEach(c=>{c.comm=Object.fromEntries((CT[c.ct].c||[]).map(id=>[id,1]))});
     S.markets.sort((a,b)=>a.d-b.d); S.offs.sort((a,b)=>a.d-b.d); S.cons.sort((a,b)=>(CT[b.ct].w-CT[a.ct].w)||a.d-b.d);
     S.pop=pop.value||null;
+    S.demo=demo.filter(inside).sort((a,b)=>a.d-b.d);
     S.scanned=true; if(first){S.f={kind:'',band:0,type:'',comm:'',q:'',sort:'d',ot:'',orole:'',ct:''}; $('#fq').value=''; $('#sort').value='d'; first=false}
     renderAll();
     const nP=S.markets.filter(m=>m.kind==='pasar').length;
@@ -463,7 +477,7 @@ async function travelTimes(tok){
 }
 
 /* ---------- render ---------- */
-function renderAll(){renderMarkers();renderFilters();renderList();renderKom();renderOpp();renderOff();renderCons();renderKpi();renderRoute();renderTema()}
+function renderAll(){renderMarkers();renderFilters();renderList();renderKom();renderLahan();renderOpp();renderOff();renderCons();renderKpi();renderRoute();renderTema()}
 function visibleMarkets(){
   const q=S.f.q.toLowerCase(); let l=S.markets.filter(m=>(!S.f.kind||m.kind===S.f.kind)&&(!S.f.band||m.band===S.f.band)&&(!S.f.type||m.type===S.f.type)&&(!S.f.comm||m.comm[S.f.comm])&&(!q||(m.name+' '+(m.alt||'')).toLowerCase().includes(q)));
   const s=S.f.sort; if(s==='tt') l=l.slice().sort((a,b)=>(a.tt??1e9)-(b.tt??1e9)); else if(s==='c') l=l.slice().sort((a,b)=>Object.keys(b.comm).length-Object.keys(a.comm).length); else if(s==='r') l=l.slice().sort((a,b)=>(b.g?.rating||0)-(a.g?.rating||0));
@@ -602,7 +616,9 @@ function insights(ix){
   regC.forEach(id=>{const o=OPP[id]; if(!o) return; const nOff=o.off.reduce((s,t)=>s+(offBy[t]||0),0); if(['sawit','karet','singkong'].includes(id)&&!nOff) out.push(`${CM[id].l} adalah komoditas unggulan wilayah, tetapi belum ada pabrik/pengolah terkait yang terpetakan di jangkauan ini: celah offtaker.`)});
   const top=Object.entries(st).filter(([,s])=>s.det>0).sort((a,b)=>b[1].det-a[1].det).slice(0,3).map(([id])=>CM[id].l.toLowerCase());
   if(top.length) out.push(`Komoditas paling banyak diperdagangkan: ${top.join(', ')}.`);
-  return out.slice(0,5);
+  const LA=landAnalyze(); if(LA){const g=LA.crops.filter(c=>c.good>=.3).slice(0,4).map(c=>c.l.split(' (')[0].toLowerCase());if(g.length)out.push(`Lahan & iklim paling sesuai untuk: ${g.join(', ')} (lihat tab Lahan & iklim).`)}
+  const D=S.demoA||(S.popc?demoAnalyze():null); if(D){if(D.wk.total>300)out.push(`±${fmtN(D.wk.total)} pekerja perusahaan (kebun sawit, PKS, tambang) di jangkauan: pasar B2B lewat koperasi karyawan, kantin, dan mess.`);else if(D.kampus.length)out.push(`${D.kampus.length} kampus dan ${D.kos.length} kos/asrama: kantong konsumen muda untuk kuliner cepat saji, kopi, laundry, dan katering harian.`)}
+  return out.slice(0,7);
 }
 function renderOpp(){
   if(!S.scanned) return;
@@ -677,10 +693,10 @@ function renderCons(){
     <p class="note">Data OSM sering di bawah angka sebenarnya, terutama di luar kota besar.</p>`:'';
   const gq=['SPPG','Katering','Hotel','Rumah makan','Pesantren','Rumah sakit'];
   const gLinks=S.center?`<p class="note">Lengkapi lewat Google Maps sekitar titik ini: ${gq.map(q=>`<a href="https://www.google.com/maps/search/${encodeURIComponent(q)}/@${S.center.lat},${S.center.lng},13z" target="_blank" rel="noopener">${esc(q)}</a>`).join(' · ')}</p>`:'';
-  $('#konout').innerHTML=`<h2 class="sec">Penduduk dalam jangkauan</h2>${popHtml}${mkHtml}${demHtml}
+  $('#konout').innerHTML=`<h2 class="sec">Penduduk dalam jangkauan</h2>${popHtml}<div id="demoout"></div>${mkHtml}${demHtml}
     <h2 class="sec">Pembeli akhir & institusi</h2><p class="note">Konsumen yang membeli bahan pangan rutin dalam jumlah besar. Restoran dan bakery hanya dicantumkan dalam ${Math.min(S.searchR||S.radius,8)} km pertama.</p>${gLinks}
     <div class="filters" id="ctf"></div><div id="conslist"></div>`;
-  renderConsList();
+  renderConsList(); renderDemo();
 }
 function renderConsList(){
   const el=$('#conslist'); if(!el||!S.scanned) return;
@@ -702,6 +718,198 @@ function renderRegion(){
     `<p class="note" style="margin-top:14px">Sumber: Bappeda Kotawaringin Barat (Kajian Produk Unggulan 2023), Bapperida Kotawaringin Timur (2024), BPS Kotim (2024), Perda Kalbar No. 1/2017, kajian komoditas kelapa Ketapang. Profil Jawa indikatif.</p>`;
 }
 
+/* ---------- LAHAN & IKLIM ---------- */
+const CLIM={};
+/* NASA POWER (data reanalisis/satelit harian → bulanan, 0,5°, domain publik, CORS terbuka) */
+async function climateFetch(lat,lng){
+  const k=lat.toFixed(1)+','+lng.toFixed(1); if(CLIM[k]) return (S.clim=CLIM[k]);
+  const y1=new Date().getFullYear()-1;
+  const u=`https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=PRECTOTCORR,T2M,T2M_MAX,RH2M&community=AG&longitude=${lng.toFixed(3)}&latitude=${lat.toFixed(3)}&start=1991&end=${y1}&format=JSON`;
+  const j=await (await fetch(u)).json(); const P=j.properties?.parameter; if(!P) throw new Error('POWER');
+  const yrs={}, mon=Array.from({length:12},()=>({p:[],t:[],tx:[]}));
+  for(const [ym,v] of Object.entries(P.PRECTOTCORR)){const y=+ym.slice(0,4),m=+ym.slice(4);if(m<1||m>12||v<0)continue;const days=new Date(y,m,0).getDate();const mm=v*days;
+    (yrs[y]=yrs[y]||{p:0,n:0,t:[]});yrs[y].p+=mm;yrs[y].n++;const t=P.T2M[ym];if(t>-90)yrs[y].t.push(t);mon[m-1].p.push(mm);if(t>-90)mon[m-1].t.push(t);const tx=P.T2M_MAX[ym];if(tx>-90)mon[m-1].tx.push(tx)}
+  const Y=Object.entries(yrs).filter(([,o])=>o.n===12).map(([y,o])=>({y:+y,p:o.p,t:o.t.reduce((a,b)=>a+b,0)/o.t.length}));
+  const avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(1,a.length);
+  const lin=(xs,ys)=>{const mx=avg(xs),my=avg(ys);let a=0,b=0;xs.forEach((x,i)=>{a+=(x-mx)*(ys[i]-my);b+=(x-mx)**2});return b?a/b:0};
+  const c={src:'NASA POWER (MERRA-2/IMERG), 0,5°', years:Y, y0:Y[0]?.y, y1:Y.at(-1)?.y,
+    pMean:avg(Y.map(r=>r.p)), tMean:avg(Y.map(r=>r.t)),
+    pTrend:lin(Y.map(r=>r.y),Y.map(r=>r.p))*10, tTrend:lin(Y.map(r=>r.y),Y.map(r=>r.t))*10,
+    mon:mon.map(o=>({p:avg(o.p),t:avg(o.t),tx:avg(o.tx)})), recent:avg(Y.slice(-5).map(r=>r.p))};
+  CLIM[k]=c; S.clim=c; return c;
+}
+const CELL_HA=lat=>Math.pow(111.32*ATLAS_RES(),2)*Math.cos(rad(lat))*100;
+let _ares=1/120; const ATLAS_RES=()=>_ares;
+/** Analisis atlas: profil alam + kesesuaian per komoditas (dihitung sekali per pindaian). */
+function landAnalyze(){
+  if(S.land) return S.land; const A=S.atlas; if(!A||!A.n) return null;
+  _ares=A.m.res; const V=A.v, n=A.n;
+  const cellAt=i=>({elev:V.elev[i],tmean:V.tmean[i],precip:V.precip[i],dry:V.dry[i],ph:V.ph[i],slope:V.slope[i],dwater:V.dwater[i],dcoast:V.dcoast[i],
+    soc:V.soc[i],built:V.built[i],grass:V.grass[i],shrub:V.shrub[i],crop:V.crop[i],bare:V.bare[i],clay:V.clay[i],dtown:V.dtown[i],wetland:V.wetland[i]});
+  const ha=Array.from({length:n},(_,i)=>CELL_HA(A.lat[i]));
+  const tot=ha.reduce((a,b)=>a+b,0);
+  const wmean=b=>{let s=0,w=0;for(let i=0;i<n;i++){const v=V[b][i];if(!isNaN(v)){s+=v*ha[i];w+=ha[i]}}return w?s/w:NaN};
+  const pct=(fn)=>{let s=0;for(let i=0;i<n;i++)if(fn(i))s+=ha[i];return s/tot};
+  const sumHa=b=>{let s=0;for(let i=0;i<n;i++){const v=V[b][i];if(!isNaN(v))s+=v*ha[i]}return s};
+  const q=(b,p)=>{const a=Array.from(V[b]).filter(x=>!isNaN(x)).sort((x,y)=>x-y);return a.length?a[Math.min(a.length-1,Math.floor(p*a.length))]:NaN};
+  const prof={ha:tot, elev:wmean('elev'), elevMin:q('elev',.02), elevMax:q('elev',.98), flat:pct(i=>V.slope[i]<8), steep:pct(i=>V.slope[i]>=15),
+    tmean:wmean('tmean'), precip:wmean('precip'), dry:wmean('dry'), wet:wmean('wet'), ph:wmean('ph'), clay:wmean('clay'), sand:wmean('sand'),
+    peat:pct(i=>LAHAN.isPeat({soc:V.soc[i],elev:V.elev[i],slope:V.slope[i]})), dwater:wmean('dwater'), coastNear:pct(i=>V.dcoast[i]<=5),
+    lc:Object.fromEntries(['tree','shrub','grass','crop','built','bare','water','wetland','mangrove'].map(b=>[b,sumHa(b)])),
+    opInd:sumHa('oilpalm_ind'), opSh:sumHa('oilpalm_sh'), mine:sumHa('mine'), rwi:wmean('rwi'),
+    avail:Array.from({length:n},(_,i)=>LAHAN.availFrac(cellAt(i))*ha[i]).reduce((a,b)=>a+b,0)};
+  // kesesuaian
+  const crops=LAHAN.CROPS.map(c=>{
+    let haS={S1:0,S2:0,S3:0,N:0}, avS=0, limC={}, sc=new Float32Array(n);
+    for(let i=0;i<n;i++){const cc=cellAt(i);const r=LAHAN.suit(c,cc);sc[i]=r.s;const k=LAHAN.cls(r.s);haS[k]+=ha[i];
+      if(r.s>=.5) avS+=(c.id==='ayam'||c.id==='tambak'?Math.min(1,LAHAN.availFrac(cc)+.2):LAHAN.availFrac(cc))*ha[i];
+      if(r.lim&&r.s<.75) limC[r.lim]=(limC[r.lim]||0)+ha[i];}
+    const lim=Object.entries(limC).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+    return {...c, haS, good:(haS.S1+haS.S2)/tot, avail:avS, lim, sc};
+  }).sort((a,b)=>(b.good-a.good)||(b.avail-a.avail));
+  S.land={prof,crops,ha,tot};
+  return S.land;
+}
+function oldeman(wet,dry){wet=Math.round(wet);dry=Math.round(dry);const z=wet>9?'A':wet>=7?'B':wet>=5?'C':wet>=3?'D':'E';const s=dry<2?1:dry<=3?2:dry<=6?3:4;return z+(z==='A'?'':s)}
+const texture=(clay,sand)=>isNaN(clay)?'–':clay>=40?'liat (berat)':sand>=60?'berpasir':clay>=27?'lempung berliat':sand>=45?'lempung berpasir':'lempung';
+function svgClimate(c){
+  if(!c||!c.years.length) return '';
+  const W=560,H=150,pad=28, Y=c.years, maxP=Math.max(...Y.map(r=>r.p)), bw=(W-pad*2)/Y.length;
+  const x=i=>pad+i*bw, yP=v=>H-18-(v/maxP)*(H-40);
+  const bars=Y.map((r,i)=>`<rect x="${x(i)+1}" y="${yP(r.p)}" width="${Math.max(1,bw-2)}" height="${H-18-yP(r.p)}" fill="${r.p<c.pMean*.85?'#d9a52b':r.p>c.pMean*1.15?'#2f5fb3':'#7aa6c2'}"><title>${r.y}: ${fmtN(r.p)} mm, ${r.t.toFixed(1)}°C</title></rect>`).join('');
+  const m=c.mon, W2=560, maxM=Math.max(...m.map(o=>o.p)), bw2=(W2-pad*2)/12, tmin=Math.min(...m.map(o=>o.t))-1, tmax=Math.max(...m.map(o=>o.tx))+1;
+  const yM=v=>H-18-(v/maxM)*(H-40), yT=v=>H-18-((v-tmin)/(tmax-tmin))*(H-40);
+  const mb=m.map((o,i)=>`<rect x="${pad+i*bw2+3}" y="${yM(o.p)}" width="${bw2-6}" height="${H-18-yM(o.p)}" fill="${o.p<100?'#d9a52b':o.p>200?'#2f5fb3':'#7aa6c2'}"><title>${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][i]}: ${fmtN(o.p)} mm, ${o.t.toFixed(1)}°C</title></rect><text x="${pad+i*bw2+bw2/2}" y="${H-5}" font-size="10" text-anchor="middle" fill="currentColor">${'JFMAMJJASOND'[i]}</text>`).join('');
+  const tl=m.map((o,i)=>`${pad+i*bw2+bw2/2},${yT(o.t)}`).join(' ');
+  return `<div class="grid2"><figure class="chart"><figcaption>Curah hujan tahunan ${c.y0}–${c.y1} (biru = basah, kuning = kering)</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Curah hujan tahunan">${bars}<line x1="${pad}" x2="${W-pad}" y1="${yP(c.pMean)}" y2="${yP(c.pMean)}" stroke="currentColor" stroke-dasharray="3 3" opacity=".5"/><text x="${pad}" y="12" font-size="11" fill="currentColor">rata-rata ${fmtN(c.pMean)} mm</text><text x="${pad}" y="${H-4}" font-size="10" fill="currentColor">${c.y0}</text><text x="${W-pad}" y="${H-4}" font-size="10" text-anchor="end" fill="currentColor">${c.y1}</text></svg></figure>
+    <figure class="chart"><figcaption>Pola bulanan: hujan (batang) & suhu (garis)</figcaption><svg viewBox="0 0 ${W2} ${H}" role="img" aria-label="Pola hujan dan suhu bulanan">${mb}<polyline points="${tl}" fill="none" stroke="#b4441f" stroke-width="2"/></svg></figure></div>`;
+}
+function landForTheme(th){
+  const LA=landAnalyze(); if(!LA) return null;
+  const ids=LAHAN.CROPS.filter(c=>c.tema===th.id||c.tema2===th.id).map(c=>c.id); if(!ids.length) return null;
+  const best=LA.crops.filter(c=>ids.includes(c.id)).sort((a,b)=>b.good-a.good)[0];
+  return best;
+}
+function renderLahan(){
+  const el=$('#lahanout'); if(!el) return;
+  if(!S.scanned){el.innerHTML='<p class="empty">Pindai area untuk melihat potensi lahan & iklim.</p>';return}
+  const LA=landAnalyze();
+  if(!LA){el.innerHTML=`<p class="note">${CFG.useAtlas?'Atlas lahan belum tersedia untuk titik ini (cakupan: Jawa & Kalimantan).':'Atlas lahan dimatikan di tab Atur.'}</p>`;return}
+  const P=LA.prof, c=S.clim, haF=h=>h>=1e4?fmtBig(h/100)+' km²':fmtN(h)+' ha';
+  const lcL={tree:'Hutan & pohon (termasuk kebun)',shrub:'Semak',grass:'Rumput / padang',crop:'Tanaman semusim & sawah',built:'Permukiman & bangunan',bare:'Lahan terbuka',water:'Air',wetland:'Lahan basah',mangrove:'Mangrove'};
+  const lcC={tree:'#2e7d32',shrub:'#8d9f3c',grass:'#c5d86d',crop:'#f2c14e',built:'#c0392b',bare:'#bfa58a',water:'#2f80ed',wetland:'#5fb3b3',mangrove:'#1b5e20'};
+  const lcBar=Object.entries(P.lc).filter(([,v])=>v>P.ha*.003).sort((a,b)=>b[1]-a[1]);
+  const pct=x=>Math.round(x*100)+'%';
+  const ins=[];
+  ins.push(`Elevasi rata-rata ±${fmtN(P.elev)} m (rentang ${fmtN(P.elevMin)}–${fmtN(P.elevMax)} m); ${pct(P.flat)} wilayah datar–landai (<8°)${P.steep>.15?`, ${pct(P.steep)} curam (≥15°)`:''}.`);
+  ins.push(`Iklim: suhu rata-rata ${P.tmean.toFixed(1).replace('.',',')}°C, curah hujan ±${fmtN(P.precip)} mm/tahun, ±${P.wet.toFixed(0)} bulan basah (>200 mm) & ±${P.dry.toFixed(0)} bulan kering (<100 mm) — perkiraan zona Oldeman ${oldeman(P.wet,P.dry)}.`);
+  if(c) ins.push(`Tren 1991–${c.y1} (NASA POWER): hujan ${c.pTrend>=0?'naik':'turun'} ±${fmtN(Math.abs(c.pTrend))} mm per dekade, suhu ${c.tTrend>=0?'naik':'turun'} ±${Math.abs(c.tTrend).toFixed(2).replace('.',',')}°C per dekade; rata-rata 5 tahun terakhir ${fmtN(c.recent)} mm (${c.recent>=c.pMean?'+':''}${Math.round((c.recent/c.pMean-1)*100)}% dari normal).`);
+  ins.push(`Tanah: pH ±${P.ph.toFixed(1).replace('.',',')} (${P.ph<5?'masam, perlu kapur':P.ph<6?'agak masam':'netral'}), tekstur ${texture(P.clay,P.sand)}${P.peat>.05?`; ±${pct(P.peat)} indikasi tanah gambut/organik (cocok sawit, nanas, sayur dengan pengelolaan; hindari kolam tanah & tanaman pangan tanpa drainase)`:''}.`);
+  ins.push(`Air: ${haF(P.lc.water)} perairan; rata-rata ±${P.dwater.toFixed(1).replace('.',',')} km ke sungai/danau${P.coastNear>.05?`; ${pct(P.coastNear)} wilayah ≤5 km dari pantai (peluang tambak & olahan ikan laut)`:''}.`);
+  if(P.opInd+P.opSh>P.ha*.02) ins.push(`Kebun sawit: ±${haF(P.opInd)} industri & ±${haF(P.opSh)} rakyat (peta Descals et al. 2021).`);
+  if(P.mine>50) ins.push(`Area tambang: ±${haF(P.mine)} (Maus et al. 2022).`);
+  ins.push(`Lahan non-hutan yang relatif tersedia untuk usaha baru (sawah/tanaman, rumput, semak): ±${haF(P.avail)} dari ${haF(P.ha)}.`);
+  const top=LA.crops;
+  const opts=LAHAN.CROPS.map(c=>`<option value="${c.id}">${esc(c.l)}</option>`).join('');
+  if($('#lyrc').innerHTML===''){$('#lyrc').innerHTML=opts;$('#lyrc').value=CFG.lahanCrop||'padi'}
+  el.innerHTML=`<div class="dem">
+      <div><b>${fmtN(P.elev)} m</b><span>elevasi rata-rata</span></div><div><b>${P.tmean.toFixed(1).replace('.',',')}°C</b><span>suhu rata-rata</span></div>
+      <div><b>${fmtN(P.precip)}</b><span>mm hujan/tahun</span></div><div><b>${oldeman(P.wet,P.dry)}</b><span>zona agroklimat Oldeman (perkiraan)</span></div>
+      <div><b>${P.ph.toFixed(1).replace('.',',')}</b><span>pH tanah 15–30 cm</span></div><div><b>${pct(P.flat)}</b><span>wilayah datar–landai</span></div>
+      <div><b>${pct(P.peat)}</b><span>indikasi gambut</span></div><div><b>${haF(P.avail)}</b><span>lahan non-hutan tersedia</span></div></div>
+    <h2 class="sec">Temuan</h2>${ins.map(t=>`<div class="insight">${esc(t)}</div>`).join('')}
+    <h2 class="sec">Tren cuaca</h2>${c?svgClimate(c):'<p class="note">Memuat data iklim NASA POWER…</p>'}
+    <h2 class="sec">Tutupan lahan</h2><div class="lcbar">${lcBar.map(([k,v])=>`<i style="width:${v/P.ha*100}%;background:${lcC[k]}" title="${esc(lcL[k])}: ${haF(v)}"></i>`).join('')}</div>
+    <div class="chips" style="margin-top:6px">${lcBar.map(([k,v])=>`<span class="chip"><i class="rdot" style="background:${lcC[k]}"></i>${esc(lcL[k])} ${pct(v/P.ha)}</span>`).join('')}</div>
+    <h2 class="sec">Kesesuaian lahan & iklim per komoditas</h2>
+    <p class="note">Persen luas jangkauan yang sesuai (S1+S2) dan luas lahan non-hutan yang sesuai. Faktor pembatas = syarat yang paling sering tidak terpenuhi.</p>
+    <div class="scroll"><table class="t"><tr><th>Komoditas / usaha</th><th>Sesuai</th><th class="num">S1</th><th class="num">S2</th><th class="num">S3</th><th class="num">Lahan tersedia & sesuai</th><th>Faktor pembatas</th></tr>
+    ${top.map(c=>`<tr><td><button class="lnk" data-lcrop="${c.id}">${esc(c.l)}</button>${c.tema?` <button class="lnk note" data-tema="${c.tema}" data-goto="tema">→ tema</button>`:''}</td><td><div class="suitbar">${['S1','S2','S3','N'].map(k=>`<i style="width:${c.haS[k]/LA.tot*100}%;background:${LAHAN.CLS_C[k]}"></i>`).join('')}</div></td><td class="num">${pct(c.haS.S1/LA.tot)}</td><td class="num">${pct(c.haS.S2/LA.tot)}</td><td class="num">${pct(c.haS.S3/LA.tot)}</td><td class="num">${haF(c.avail)}</td><td>${c.lim?esc(LAHAN.FL[c.lim]):'–'}</td></tr>`).join('')}</table></div>
+    <p class="note">Sumber: Copernicus DEM GLO-90, ESA WorldCover 2021, CHELSA V2.1 (1981–2010), ISRIC SoilGrids 2.0, Descals et al. (sawit 2021), Maus et al. (tambang), NASA POWER (tren 1991–${c?.y1||'kini'}). Syarat tumbuh indikatif dari FAO ECOCROP & BBSDLP Kementan (2011), metode faktor pembatas FAO. Resolusi 1 km: cocok untuk penyaringan awal, bukan pengganti survei tanah.</p>`;
+  drawLayer();
+}
+/* ---------- lapisan peta (kanvas dari grid 1 km) ---------- */
+let lyrO=null;
+function drawLayer(){
+  if(lyrO){map.removeLayer(lyrO);lyrO=null}
+  const k=$('#lyr')?.value; if(!k||!S.scanned) return;
+  const A=S.atlas, PC=S.popc; let src;
+  if(k==='pop'){ if(!PC||!PC.v.length) return; src={lat:PC.lat,lng:PC.lng,res:PC.res,val:i=>PC.v[i],n:PC.v.length} }
+  else { if(!A||!A.n) return; src={lat:A.lat,lng:A.lng,res:A.m.res,n:A.n} }
+  const res=src.res; let n0=Infinity,s0=-Infinity,w0=Infinity,e0=-Infinity;
+  for(let i=0;i<src.n;i++){n0=Math.min(n0,src.lat[i]);s0=Math.max(s0,src.lat[i]);w0=Math.min(w0,src.lng[i]);e0=Math.max(e0,src.lng[i])}
+  const W=Math.round((e0-w0)/res)+1, H=Math.round((s0-n0)/res)+1; if(W>2000||H>2000) return;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d'); const img=g.createImageData(W,H);
+  const LA=landAnalyze(); const crop=LA?.crops.find(c=>c.id===($('#lyrc').value||CFG.lahanCrop));
+  const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+  const ramp=(t,a,b)=>a.map((x,i)=>Math.round(x+(b[i]-x)*Math.max(0,Math.min(1,t))));
+  const LC=[['tree','#2e7d32'],['shrub','#8d9f3c'],['grass','#c5d86d'],['crop','#f2c14e'],['built','#c0392b'],['bare','#bfa58a'],['water','#2f80ed'],['wetland','#5fb3b3'],['mangrove','#1b5e20']];
+  const V=A?.v;
+  for(let i=0;i<src.n;i++){
+    const x=Math.round((src.lng[i]-w0)/res), y=Math.round((s0-src.lat[i])/res); let rgb=null, a=170;
+    if(k==='pop'){const v=src.val(i);if(v<20)continue;rgb=ramp(Math.log10(v)/4,[255,237,160],[189,0,38])}
+    else if(k==='suit'&&crop){const s=crop.sc[i];rgb=hex(LAHAN.CLS_C[LAHAN.cls(s)]);a=s<.25?90:170}
+    else if(k==='lc'){let best=null,bv=-1;for(const [b,col] of LC){const v=V[b][i];if(v>bv){bv=v;best=col}}if(!best)continue;rgb=hex(best)}
+    else if(k==='elev'){const v=V.elev[i];if(isNaN(v))continue;rgb=v<200?ramp(v/200,[26,150,65],[166,217,106]):v<1000?ramp((v-200)/800,[166,217,106],[253,174,97]):ramp((v-1000)/1500,[253,174,97],[120,60,30])}
+    else if(k==='precip'){const v=V.precip[i];if(isNaN(v))continue;rgb=ramp((v-1500)/3000,[255,230,150],[20,60,170])}
+    else if(k==='oilpalm'){const op=(V.oilpalm_ind[i]||0)+(V.oilpalm_sh[i]||0), mi=V.mine[i]||0;if(op<.05&&mi<.02)continue;rgb=mi>op?[90,60,60]:V.oilpalm_ind[i]>=V.oilpalm_sh[i]?[230,120,20]:[250,200,60];a=Math.round(90+150*Math.min(1,Math.max(op,mi*2)))}
+    else if(k==='rwi'){const v=V.rwi[i];if(isNaN(v))continue;rgb=ramp((v+1)/2.5,[215,48,39],[26,152,80])}
+    if(!rgb) continue; const o=(y*W+x)*4; img.data[o]=rgb[0];img.data[o+1]=rgb[1];img.data[o+2]=rgb[2];img.data[o+3]=a;
+  }
+  g.putImageData(img,0,0);
+  lyrO=L.imageOverlay(cv.toDataURL(),[[n0-res/2,w0-res/2],[s0+res/2,e0+res/2]],{opacity:.75,interactive:false,className:'pix'}).addTo(map);
+}
+
+/* ---------- KANTONG KONSUMEN (demografi) ---------- */
+function demoAnalyze(){
+  const PC=S.popc, out={hot:[],kampus:[],kos:[],perumahan:[],kebun:[],tambang:[],industri:[]};
+  const seenK=new Map();
+  (S.demo||[]).forEach(d=>{if(d.dt==='kampus'){const k=String(d.name).toLowerCase().replace(/[^a-z0-9 ]/g,'').split(/\s+/).slice(0,3).join(' ');const p=seenK.get(k);if(p&&hav(p.lat,p.lng,d.lat,d.lng)<3)return;seenK.set(k,d)}(out[d.dt]||(out[d.dt]=[])).push(d)});
+  if(PC&&PC.v.length){
+    // kantong penduduk: puncak lokal kepadatan (jumlah 3×3 sel ≈ radius ±1,5 km)
+    const key=(r,c)=>r*100000+c, map=new Map(); PC.v.forEach((v,i)=>map.set(key(PC.r[i],PC.c[i]),i));
+    const sm=PC.v.map((v,i)=>{let s=0;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const j=map.get(key(PC.r[i]+dr,PC.c[i]+dc));if(j!=null)s+=PC.v[j]}return s});
+    const cand=sm.map((s,i)=>[s,i]).filter(([s,i])=>{for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){if(!dr&&!dc)continue;const j=map.get(key(PC.r[i]+dr,PC.c[i]+dc));if(j!=null&&sm[j]>s)return false}return s>=4000}).sort((a,b)=>b[0]-a[0]).slice(0,10);
+    out.hot=cand.map(([s,i])=>({lat:PC.lat[i],lng:PC.lng[i],pop:s,d:hav(S.center.lat,S.center.lng,PC.lat[i],PC.lng[i])}));
+    out.hot.forEach(h=>{h.kampus=out.kampus.filter(k=>hav(k.lat,k.lng,h.lat,h.lng)<=2).length;h.kos=out.kos.filter(k=>hav(k.lat,k.lng,h.lat,h.lng)<=2).length;h.per=out.perumahan.filter(k=>hav(k.lat,k.lng,h.lat,h.lng)<=2).length;
+      h.name=(S.markets.filter(m=>m.kind==='pasar').map(m=>[m,hav(m.lat,m.lng,h.lat,h.lng)]).sort((a,b)=>a[1]-b[1])[0]||[])[0]?.name||''});
+  }
+  const LA=landAnalyze(), W=LAHAN.WORK;
+  const MILL=/\bpks\b|pabrik kelapa sawit|palm oil mill|\bpom\b|crude palm/i; const ml=[];
+  [...S.offs.filter(o=>o.ot==='pks'),...(S.demo||[]).filter(d=>MILL.test(d.name))].forEach(p=>{if(!ml.some(q=>hav(q.lat,q.lng,p.lat,p.lng)<1.5))ml.push(p)});
+  const mills=ml.length;
+  const wk={sawit:LA?LA.prof.opInd*W.sawit_per_ha:0, pks:mills*W.pks_per_mill, tambang:LA?LA.prof.mine*W.tambang_per_ha:0, mills, opSh:LA?.prof.opSh||0, opInd:LA?.prof.opInd||0, mineHa:LA?.prof.mine||0};
+  wk.total=wk.sawit+wk.pks+wk.tambang;
+  out.wk=wk; out.rwi=LA?.prof.rwi;
+  // kampus: penduduk 2 km & kos sekitar
+  out.kampus.forEach(k=>{k.kos=out.kos.filter(x=>hav(x.lat,x.lng,k.lat,k.lng)<=2).length;k.pop2=PC?PC.v.reduce((a,v,i)=>a+(hav(PC.lat[i],PC.lng[i],k.lat,k.lng)<=2?v:0),0):null});
+  return out;
+}
+function rwiLabel(v){return isNaN(v)||v==null?'–':v>=1?'tinggi':v>=.4?'menengah-atas':v>=-.2?'menengah':v>=-.6?'menengah-bawah':'rendah'}
+function renderDemo(){
+  const el=$('#demoout'); if(!el) return;
+  const D=demoAnalyze(); S.demoA=D;
+  const list=(a,f,max=12)=>a.length?a.slice(0,max).map(f).join(''):'<p class="note">Belum terpetakan di jangkauan ini.</p>';
+  const card=(x,meta)=>`<article class="mk"><h3>${esc(x.name)}</h3><div class="meta">${meta} · ${fmtKm(x.d)} · ${(x.srcs||[x.src]).map(s=>SRC_L[s]||s).join(' + ')}</div>${contactHtml(x)}<div class="acts"><a href="${gmSearch(x)}" target="_blank" rel="noopener">Google Maps</a><a href="${gmDir(x)}" target="_blank" rel="noopener">Arah</a></div></article>`;
+  const wk=D.wk, kal=/kalimantan/i.test(S.admin||'')||(S.center&&S.center.lng>108.5&&S.center.lat>-4.5);
+  const wkHtml=(wk.total>50||kal)?`<h3 class="sub">Konsumen karyawan perusahaan (perkebunan, PKS, tambang)</h3>
+    <div class="dem"><div><b>${fmtN(wk.sawit)}</b><span>pekerja kebun sawit industri (±${fmtN(wk.opInd)} ha × ${LAHAN.WORK.sawit_per_ha}/ha)</span></div>
+    <div><b>${fmtN(wk.pks)}</b><span>pekerja ${wk.mills} pabrik kelapa sawit (±${LAHAN.WORK.pks_per_mill}/PKS)</span></div>
+    <div><b>${fmtN(wk.tambang)}</b><span>pekerja tambang (±${fmtN(wk.mineHa)} ha tapak × ${LAHAN.WORK.tambang_per_ha.toFixed(2).replace('.',',')}/ha)</span></div>
+    <div><b>${fmtN(wk.total)}</b><span>total perkiraan pekerja perusahaan</span></div></div>
+    <p class="note">Pekerja kebun/tambang biasa tinggal di emplasemen, mess, atau desa sekitar dan belanja lewat koperasi karyawan, kantin, dan pedagang keliling: saluran B2B untuk beras, telur, ayam, ikan, sayur. Kebutuhan bulanan kasar (setara per kapita nasional): beras ±${fmtBig(wk.total*1.521*WK2MO)} kg, telur ±${fmtBig(wk.total*2.193*WK2MO)} butir, ayam ±${fmtBig(wk.total*.154*WK2MO)} kg. Sebagian pekerja sudah terhitung di data penduduk WorldPop. Angka kasar: rasio dari ${LAHAN.WORK_SRC.slice(0,2).map(s=>`<a href="${s.u}" target="_blank" rel="noopener">${esc(s.l)}</a>`).join('; ')}.</p>
+    ${list([...D.kebun,...D.tambang,...D.industri].sort((a,b)=>a.d-b.d),x=>card(x,LAHAN.DEMO.find(d=>d.id===x.dt).l),15)}`:'';
+  el.innerHTML=`<h2 class="sec">Kantong konsumen</h2>
+    <p class="note">Pusat kepadatan penduduk (puncak lokal grid WorldPop 1 km, jumlah ±1,5 km sekitar), kampus & kos (mahasiswa/pekerja muda), perumahan, dan lokasi perusahaan. Daya beli relatif: Meta Relative Wealth Index.</p>
+    <div class="dem"><div><b>${D.hot.length}</b><span>kantong penduduk ≥4 rb jiwa</span></div><div><b>${D.kampus.length}</b><span>kampus</span></div><div><b>${D.kos.length}</b><span>kos / asrama / rusunawa</span></div><div><b>${D.perumahan.length}</b><span>perumahan / kompleks</span></div>
+    <div><b>${rwiLabel(D.rwi)}</b><span>daya beli relatif (RWI ${isNaN(D.rwi)||D.rwi==null?'–':D.rwi.toFixed(2).replace('.',',')})</span></div></div>
+    <h3 class="sub">Kantong penduduk terpadat</h3>
+    ${D.hot.length?`<div class="scroll"><table class="t"><tr><th>#</th><th>Dekat</th><th class="num">Penduduk ±1,5 km</th><th class="num">Jarak</th><th class="num">Kampus</th><th class="num">Kos</th><th class="num">Perumahan</th><th></th></tr>${D.hot.map((h,i)=>`<tr><td>${i+1}</td><td>${esc(h.name||'–')}</td><td class="num">${fmtN(h.pop)}</td><td class="num">${fmtKm(h.d)}</td><td class="num">${h.kampus}</td><td class="num">${h.kos}</td><td class="num">${h.per}</td><td><a href="https://www.google.com/maps/@${h.lat},${h.lng},15z" target="_blank" rel="noopener">Lihat</a></td></tr>`).join('')}</table></div>`:'<p class="note">Data penduduk belum tersedia.</p>'}
+    <h3 class="sub">Area kampus</h3>${list(D.kampus,x=>card(x,`Kampus${x.kos?` · ${x.kos} kos ≤2 km`:''}${x.pop2?` · ±${fmtBig(x.pop2)} penduduk ≤2 km`:''}`))}
+    <details class="fold"><summary>Kos, asrama & rusunawa (${D.kos.length})</summary>${list(D.kos,x=>card(x,'Kos / asrama'),30)}</details>
+    <details class="fold"><summary>Perumahan & kompleks (${D.perumahan.length})</summary>${list(D.perumahan,x=>card(x,`Perumahan${x.ha?` · ±${fmtN(x.ha)} ha`:''}`),30)}</details>
+    ${wkHtml}`;
+}
 /* ---------- USAHA TEMATIK ---------- */
 /* Peran tiap tempat untuk satu tema: {role:'off'|'end'|'input'|'prod'|'mkt', w}. */
 function themeRole(kind,p,th){
@@ -730,6 +938,8 @@ function themeEval(th){
   const by={off:[],end:[],input:[],prod:[],mkt:[]};
   const push=(kind,p)=>{const r=themeRole(kind,p,th);if(!r)return;by[r.role].push({p,k:kind,w:r.w,s:r.w*dec(p)})};
   S.offs.forEach(p=>push('o',p)); S.cons.forEach(p=>push('n',p)); S.markets.forEach(p=>push('m',p));
+  const FOOD_T={petelur:1,broiler:1,beras:1,sayur:.8,ikan:.8,buah:.4,sapi:.3,kopi:.3};
+  if(FOOD_T[th.id]) (S.demo||[]).forEach(p=>{if(p.dt==='kebun'||p.dt==='tambang'){by.end.push({p,k:'d',w:2*FOOD_T[th.id],s:2*FOOD_T[th.id]*dec(p)})}});
   Object.values(by).forEach(a=>a.sort((x,y)=>y.s-x.s));
   const sum=r=>by[r].reduce((a,b)=>a+b.s,0);
   // permintaan rumah tangga
@@ -753,16 +963,19 @@ function themeEval(th){
   const fG=G!=null?.6+.6*G:1;
   const nProd=by.prod.length, cap=Math.max(2,(units??(P!=null?P/60000:3))*.6);
   const fK=1-.35*sat2(nProd,cap*1.5);
+  const lb=landForTheme(th); const fL=lb?.75+.45*Math.min(1,lb.good/.4):1;
+  if(lb) comp.push({k:'L',l:'Kesesuaian lahan & iklim ('+lb.l.split(' (')[0].toLowerCase()+')',v:Math.min(1,lb.good/.4),w:0,f:fL});
   comp.push({k:'G',l:'Kekurangan pasokan provinsi',v:G,w:0,f:fG});
   comp.push({k:'K',l:'Ruang persaingan',v:1-sat2(nProd,cap*1.5),w:0,f:fK});
-  const score=Math.max(0,Math.min(100,Math.round(100*base*fG*fK)));
-  return {th,by,sum,P,dem,unit,units,provName,lq,comp,score,nProd};
+  const score=Math.max(0,Math.min(100,Math.round(100*base*fG*fK*fL)));
+  return {th,by,sum,P,dem,unit,units,provName,lq,comp,score,nProd,lb};
 }
 function themeInsights(e){
   const {th,by,P,dem,unit,units,provName,lq}=e, out=[];
   const main=dem[0];
   if(main){out.push(`Kebutuhan rumah tangga ${fmtVol(main.mo,main.u)}/bulan untuk ±${fmtBig(P)} penduduk dalam jangkauan${unit&&units!=null?` — setara ±${units<10?units.toFixed(1).replace('.',','):fmtN(units)} ${unit.l} ${fmtN(unit.size)} ${unit.su}`:''}. Belum termasuk warung, katering, dan dapur SPPG.`)}
   if(lq!=null){const pct=Math.round(lq*100);out.push(lq<.6?`${provName} hanya memproduksi ±${pct}% dari rata-rata nasional per kapita untuk ${th.l.toLowerCase()}: sebagian besar pasokan kemungkinan didatangkan dari luar provinsi. Celah untuk produksi lokal (lebih segar, ongkos angkut lebih rendah).`:lq<1.2?`${provName} memproduksi ±${pct}% dari rata-rata nasional per kapita: pasokan seimbang, bersaing lewat mutu, harga, dan kedekatan ke pembeli.`:`${provName} adalah daerah surplus (±${pct}% dari rata-rata nasional per kapita): harga cenderung ditekan pasokan; peluang lebih di hilir (olahan, distribusi antar daerah) daripada produksi.`)}
+  if(e.lb){const g=Math.round(e.lb.good*100);out.push(g>=40?`Lahan & iklim mendukung: ${g}% jangkauan sesuai untuk ${e.lb.l.toLowerCase()} (±${fmtN(e.lb.avail)} ha non-hutan yang sesuai).`:g>=10?`Lahan & iklim terbatas: hanya ${g}% jangkauan sesuai untuk ${e.lb.l.toLowerCase()}${e.lb.lim?`, pembatas utama ${LAHAN.FL[e.lb.lim]}`:''}.`:`Lahan & iklim kurang mendukung ${e.lb.l.toLowerCase()} (${g}% sesuai${e.lb.lim?`, pembatas ${LAHAN.FL[e.lb.lim]}`:''}): pertimbangkan peran dagang/olahan, bukan produksi.`)}
   const o=by.off.slice(0,3).map(x=>x.p.name); if(o.length) out.push(`Offtaker terkuat (bobot × kedekatan): ${o.join(', ')}.`); else out.push('Belum ada offtaker tematik yang terpetakan. Gunakan "Pindai tema lebih dalam" atau cari langsung di Google Maps.');
   if(by.end.length) out.push(`${by.end.length} pengguna akhir terdeteksi (warung, rumah makan, kedai, dapur institusi) — pembeli rutin skala kecil-menengah.`);
   out.push(by.input.length?`Pemasok input terdekat: ${by.input.slice().sort((a,b)=>a.p.d-b.p.d)[0].p.name} (${fmtKm(by.input.slice().sort((a,b)=>a.p.d-b.p.d)[0].p.d)}).`:'Belum ada pemasok input (pakan/bibit/saprotan) terpetakan di jangkauan: hitung ongkos kirim input dari kota terdekat.');
@@ -803,8 +1016,8 @@ function renderTema(){
     <p class="note" id="tdeepst">Mencari "${esc(cur.q.join('", "'))}" lewat ${CFG.mbToken?'Mapbox':''}${CFG.mbToken&&CFG.gkey?' + ':''}${CFG.gkey?'Google Places':''}${!CFG.mbToken&&!CFG.gkey?'(butuh token Mapbox atau kunci Google di tab Atur)':''} · ±${nReq} permintaan API.${S.textKey?' Hasil pindai dalam sudah digabung.':''}</p>
     <div class="filters">${[['','Semua ('+list.length+')'],...['off','end','input','prod','mkt'].map(r=>[r,ROLE_L[r]+' ('+counts[r]+')'])].map(([k,l])=>`<button class="fchip" data-trole="${k}" aria-pressed="${roleF===k}">${esc(l)}</button>`).join('')}</div>
     ${gq?`<p class="note">Lengkapi di Google Maps: ${gq}</p>`:''}
-    <div id="tlist">${list.length?list.slice(0,150).map(x=>{const p=x.p, k=x.k;const lab=k==='o'?OT[p.ot].l:k==='n'?CT[p.ct].l:TYPE_DEF[p.type].l;
-      return `<article class="mk"><h3><i class="rdot" style="background:${ROLE_C[x.r]}"></i>${esc(p.name)}</h3><div class="meta">${esc(ROLE_L[x.r])} · ${esc(lab)} · ${fmtKm(p.d)}${p.tt!=null?' · '+fmtMin(p.tt):''} · ${(p.srcs||[p.src]).map(s=>SRC_L[s]||s).join(' + ')}</div>${p.addr?`<div class="note">${esc(p.addr)}</div>`:''}<div class="sbar"><i style="width:${Math.round(x.s/mx*100)}%;background:${ROLE_C[x.r]}"></i></div>${contactHtml(p)}${actsHtml(p,k)}</article>`}).join('')+(list.length>150?`<p class="note">Menampilkan 150 dari ${list.length}. Saring per peran.</p>`:''):'<p class="empty">Belum ada tempat terkait tema ini di jangkauan. Coba "Pindai tema lebih dalam" atau perbesar jangkauan.</p>'}</div>
+    <div id="tlist">${list.length?list.slice(0,150).map(x=>{const p=x.p, k=x.k;const lab=k==='o'?OT[p.ot].l:k==='n'?CT[p.ct].l:k==='d'?LAHAN.DEMO.find(d=>d.id===p.dt).l:TYPE_DEF[p.type].l;
+      return `<article class="mk"><h3><i class="rdot" style="background:${ROLE_C[x.r]}"></i>${esc(p.name)}</h3><div class="meta">${esc(ROLE_L[x.r])} · ${esc(lab)} · ${fmtKm(p.d)}${p.tt!=null?' · '+fmtMin(p.tt):''} · ${(p.srcs||[p.src]).map(s=>SRC_L[s]||s).join(' + ')}</div>${p.addr?`<div class="note">${esc(p.addr)}</div>`:''}<div class="sbar"><i style="width:${Math.round(x.s/mx*100)}%;background:${ROLE_C[x.r]}"></i></div>${contactHtml(p)}${k==='d'?`<div class="acts"><a href="${gmSearch(p)}" target="_blank" rel="noopener">Google Maps</a></div>`:actsHtml(p,k)}</article>`}).join('')+(list.length>150?`<p class="note">Menampilkan 150 dari ${list.length}. Saring per peran.</p>`:''):'<p class="empty">Belum ada tempat terkait tema ini di jangkauan. Coba "Pindai tema lebih dalam" atau perbesar jangkauan.</p>'}</div>
     <div class="grid2" style="margin-top:14px">
       <div class="box" style="margin:0"><h3>Ide usaha</h3><ul>${cur.ideas.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>
       <div class="box" style="margin:0"><h3>Risiko utama</h3><ul>${cur.risks.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>
@@ -987,6 +1200,8 @@ function scanSummary(){
     pasar:S.markets.slice(0,45).map(m=>({nama:m.name,jenis:TYPE_DEF[m.type].l,jarak_km:+m.d.toFixed(1),tempuh_mnt:m.tt!=null?Math.round(m.tt/60):undefined,komoditas:commNames(m,2)})),
     offtaker:S.offs.slice(0,45).map(o=>({nama:o.name,jenis:OT[o.ot].l,jarak_km:+o.d.toFixed(1),telepon:o.phone?'ada':undefined})),
     survei_harga:LS.get('survey',[]).filter(s=>hav(S.center.lat,S.center.lng,s.lat,s.lng)<=(S.searchR||S.radius)).slice(0,40).map(s=>({tempat:s.place,produk:s.product,harga:s.price,satuan:s.unit,stok:s.avail,catatan:s.note})),
+    lahan_iklim:(()=>{const LA=landAnalyze();if(!LA)return undefined;const P=LA.prof;return {elevasi_m:Math.round(P.elev),suhu_c:+P.tmean.toFixed(1),hujan_mm:Math.round(P.precip),bulan_kering:+P.dry.toFixed(1),bulan_basah:+P.wet.toFixed(1),ph:+P.ph.toFixed(1),persen_gambut:Math.round(P.peat*100),persen_datar:Math.round(P.flat*100),tren_hujan_mm_per_dekade:S.clim?Math.round(S.clim.pTrend):undefined,tren_suhu_c_per_dekade:S.clim?+S.clim.tTrend.toFixed(2):undefined,sawit_industri_ha:Math.round(P.opInd),sawit_rakyat_ha:Math.round(P.opSh),tambang_ha:Math.round(P.mine),lahan_tersedia_ha:Math.round(P.avail),kesesuaian:LA.crops.slice(0,12).map(c=>({komoditas:c.l,persen_sesuai:Math.round(c.good*100),lahan_sesuai_ha:Math.round(c.avail),pembatas:c.lim?LAHAN.FL[c.lim]:undefined}))}})(),
+    kantong_konsumen:(()=>{const D=S.popc?demoAnalyze():null;if(!D)return undefined;return {kantong_penduduk:D.hot.slice(0,6).map(h=>({dekat:h.name,penduduk_1_5km:Math.round(h.pop),jarak_km:+h.d.toFixed(1)})),kampus:D.kampus.length,kos:D.kos.length,perumahan:D.perumahan.length,daya_beli_rwi:D.rwi!=null&&!isNaN(D.rwi)?+D.rwi.toFixed(2):undefined,pekerja_perusahaan:{kebun_sawit:Math.round(D.wk.sawit),pks:Math.round(D.wk.pks),tambang:Math.round(D.wk.tambang)}}})(),
     usaha_tematik:THEMES.map(themeEval).sort((a,b)=>b.score-a.score).map(t=>({tema:t.th.l,skor:t.score,rasio_produksi_provinsi_vs_nasional:t.lq!=null?+t.lq.toFixed(2):undefined,kebutuhan_rumah_tangga_bulanan:t.dem[0]?Math.round(t.dem[0].mo)+' '+t.dem[0].u:undefined,setara_usaha_standar:t.units!=null?+t.units.toFixed(1):undefined,offtaker:t.by.off.slice(0,6).map(x=>({nama:x.p.name,jenis:x.k==='o'?OT[x.p.ot].l:x.k==='n'?CT[x.p.ct].l:TYPE_DEF[x.p.type].l,jarak_km:+x.p.d.toFixed(1)})),pengguna_akhir:t.by.end.length,pemasok_input:t.by.input.length,produsen_sejenis:t.nProd})),
     profil_usaha:CFG.biz?{tujuan:{jual:'menjual komoditas',beli:'mencari pasokan',buka:'membuka usaha'}[CFG.biz.role],komoditas:CM[CFG.biz.comm]?.l,kata_kunci:CFG.biz.kw}:null};
 }
@@ -1089,9 +1304,10 @@ $('#sf').addEventListener('submit',async e=>{
 $('#fq').addEventListener('input',e=>{S.f.q=e.target.value;renderList();renderMarkers()});
 $('#sort').addEventListener('change',e=>{S.f.sort=e.target.value;renderList()});
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-tema],[data-trole],[data-kind],[data-band],[data-type],[data-comm],[data-ot],[data-orole],[data-ct],[data-goto],[data-go],[data-rv],[data-sv],[data-del],[data-addr],[data-survey],[data-rdel],[data-sdel],[data-bizc]'); if(!t) return;
+  const t=e.target.closest('[data-lcrop],[data-tema],[data-trole],[data-kind],[data-band],[data-type],[data-comm],[data-ot],[data-orole],[data-ct],[data-goto],[data-go],[data-rv],[data-sv],[data-del],[data-addr],[data-survey],[data-rdel],[data-sdel],[data-bizc]'); if(!t) return;
   const d=t.dataset;
-  if('tema' in d){CFG.tema=d.tema;saveCfg();S.tf.role='';if(d.goto)activateTab(d.goto);renderTema();if(innerWidth<=900)$('#temaout').scrollIntoView({block:'start',behavior:'smooth'})}
+  if('lcrop' in d){CFG.lahanCrop=d.lcrop;saveCfg();$('#lyr').value='suit';$('#lyrc').value=d.lcrop;drawLayer();if(innerWidth<=900)$('#map').scrollIntoView({behavior:'smooth'})}
+  else if('tema' in d){CFG.tema=d.tema;saveCfg();S.tf.role='';if(d.goto)activateTab(d.goto);renderTema();if(innerWidth<=900)$('#temaout').scrollIntoView({block:'start',behavior:'smooth'})}
   else if('trole' in d){S.tf.role=S.tf.role===d.trole?'':d.trole;renderTema()}
   else if('goto' in d){activateTab(d.goto);if(innerWidth<=900)document.querySelector('.tabs').scrollIntoView({block:'start',behavior:'smooth'})}
   else if('orole' in d){S.f.orole=d.orole;S.f.ot='';renderOff()}
@@ -1142,12 +1358,13 @@ $('#bimp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)r
 /* ---------- pengaturan ---------- */
 function bindCfg(){
   const set=(id,key,ev='change',xf=v=>v)=>{const el=$(id);if(el.type==='checkbox')el.checked=!!CFG[key];else el.value=CFG[key]??'';el.addEventListener(ev,()=>{CFG[key]=el.type==='checkbox'?el.checked:xf(el.value);saveCfg();onCfg(key)})};
-  set('#cosm','useOSM');set('#covt','useOVT');set('#cmb','useMB');set('#cpop','usePop');set('#ccons','showCons');set('#ctheme','theme');set('#cdepth','mbDepth');set('#cmbt','mbToken','change',v=>v.trim());set('#gkey','gkey','change',v=>v.trim());set('#akey','akey','change',v=>v.trim());set('#amodel','amodel');set('#ccl','cluster');set('#cheat','heat');
+  set('#cosm','useOSM');set('#catl','useAtlas');set('#covt','useOVT');set('#cmb','useMB');set('#cpop','usePop');set('#ccons','showCons');set('#ctheme','theme');set('#cdepth','mbDepth');set('#cmbt','mbToken','change',v=>v.trim());set('#gkey','gkey','change',v=>v.trim());set('#akey','akey','change',v=>v.trim());set('#amodel','amodel');set('#ccl','cluster');set('#cheat','heat');
 }
 function onCfg(k){if(k==='cluster'||k==='heat')renderMarkers();if(k==='showCons'){if(CFG.showCons)consL.addTo(map);else map.removeLayer(consL)}if(k==='theme')applyTheme();if(k==='gkey'){gReady=null;LS.set('gkey',CFG.gkey);renderList()}if(k==='mbDepth')mbInfo();if(k==='mbToken')status('Token disimpan. Muat ulang halaman agar peta Mapbox memakai token baru.')}
 function fillComm(){const o=COMM.map(c=>`<option value="${c.id}">${esc(c.l)}</option>`).join('');$('#bcomm').innerHTML=o;$('#sc').innerHTML=o;$('#brole').value=CFG.biz?.role||'jual';$('#bcomm').value=CFG.biz?.comm||'sayur';$('#bkw').value=CFG.biz?.kw||'';$('#bcons').checked=CFG.biz?.cons!==false}
 
 TEMA.kabP.then(()=>{if(S.scanned)renderTema()});
+$('#lyr').addEventListener('change',drawLayer);$('#lyrc').addEventListener('change',e=>{CFG.lahanCrop=e.target.value;saveCfg();if($('#lyr').value!=='suit')$('#lyr').value='suit';drawLayer()});
 /* ---------- init ---------- */
 bindCfg(); fillComm(); renderRegion(); renderSaved(); renderSurvey(); renderRoute(); mbInfo();
 if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});

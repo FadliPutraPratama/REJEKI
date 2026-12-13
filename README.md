@@ -12,6 +12,8 @@ Bisa dibuka di laptop dan HP. Di HP pilih *Tambahkan ke layar utama* agar tampil
 
 ## Fitur
 
+- **Lahan & iklim**: atlas 1 km (elevasi, kemiringan, iklim, tanah, gambut, air, tutupan lahan, sawit, tambang), tren cuaca NASA POWER 1991–kini, kesesuaian 23 komoditas dengan faktor pembatas, lapisan peta
+- **Kantong konsumen**: pusat kepadatan penduduk, kampus, kos, perumahan, daya beli relatif (Meta RWI), dan perkiraan pekerja kebun sawit/PKS/tambang
 - **Usaha tematik**: skor & rantai nilai untuk ayam petelur, ayam pedaging, ikan air tawar, sayuran, buah, kopi, sapi & kambing, padi & beras — termasuk rasio pasokan provinsi dan kesetaraan kapasitas usaha
 - **Toko & agen sebagai offtaker / pengguna akhir**: agen telur, lapak ayam potong, RPA, pengepul ikan, grosir sayur/buah, roastery, poultry shop, warung ayam, martabak, pecel lele, kedai kopi, dll. (Overture Maps + OSM + Mapbox + Google)
 - Jangkauan per radius (5–50 km) atau waktu tempuh (15–60 menit, Mapbox Isochrone)
@@ -31,6 +33,9 @@ Bisa dibuka di laptop dan HP. Di HP pilih *Tambahkan ke layar utama* agar tampil
 | `js/data.js` | Komoditas, jenis tempat, profil wilayah, konsumsi per kapita |
 | `js/tema.js` | Tema usaha, leksikon & klasifikasi model toko, produksi provinsi, konsumsi kab/kota |
 | `js/ovt.js` | Pembaca tile Overture Places |
+| `js/atlas.js`, `js/lahan.js` | Pembaca atlas lahan & iklim; syarat tumbuh, kesesuaian, demografi pekerja |
+| `data/atlas/` | Atlas 1 km Jawa & Kalimantan (DEM, WorldCover, CHELSA, SoilGrids, sawit, tambang, RWI) |
+| `docs/METODE.md` | Metode & teknologi |
 | `data/ovt/` | Overture Maps Places (toko & usaha pangan) Jawa & Kalimantan, tile 0,25°, bulanan |
 | `data/konsumsi_kab.json` | BPS Susenas 2024 konsumsi per kapita per kab/kota |
 | `js/pop.js` | Pembaca grid penduduk |
@@ -46,4 +51,4 @@ Tidak ada langkah build. Ubah file, commit, push ke `main` — GitHub Actions me
 
 ## Sumber data
 
-OpenStreetMap (Geofabrik/Overpass), Overture Maps Places, Mapbox Search Box/Isochrone/Matrix/Optimization, WorldPop Global2 R2025A, BPS (Susenas 2024 nasional & kab/kota, produksi peternakan & perikanan per provinsi 2024–2025), USDA FAS (kopi), Bapanas, profil Bappeda/BPS kabupaten. Skor adalah heuristik pembanding, bukan studi kelayakan.
+OpenStreetMap (Geofabrik/Overpass), Overture Maps Places, Copernicus DEM, ESA WorldCover, CHELSA, ISRIC SoilGrids, Descals et al. (sawit), Maus et al. (tambang), Meta RWI, NASA POWER, Mapbox Search Box/Isochrone/Matrix/Optimization, WorldPop Global2 R2025A, BPS (Susenas 2024 nasional & kab/kota, produksi peternakan & perikanan per provinsi 2024–2025), USDA FAS (kopi), Bapanas, profil Bappeda/BPS kabupaten. Skor adalah heuristik pembanding, bukan studi kelayakan.

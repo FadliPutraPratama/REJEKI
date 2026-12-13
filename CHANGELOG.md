@@ -1,5 +1,15 @@
 # Catatan perubahan
 
+## 13-12-2026 — v3.2 Lahan & iklim, kantong konsumen
+- Baru: tab **Lahan & iklim** dari atlas 1 km Jawa & Kalimantan (`data/atlas/`, workflow `Bangun atlas lahan & iklim`): elevasi & kemiringan (Copernicus DEM), tutupan lahan, air & permukiman (ESA WorldCover 2021), iklim normal & bulan kering/basah (CHELSA 1981–2010), pH/tekstur/indikasi gambut (SoilGrids), kebun sawit industri & rakyat (Descals et al.), tapak tambang (Maus et al.).
+- Baru: **tren cuaca** 1991–kini dari NASA POWER (hujan & suhu per dekade, pola bulanan, anomali 5 tahun terakhir) dengan grafik.
+- Baru: **kesesuaian lahan** 23 komoditas/usaha (padi, jagung, singkong, cabai, bawang, sayur dataran tinggi/rendah, kopi robusta/arabika, kakao, sawit, karet, kelapa, durian, pisang, jeruk, nanas, alpukat, lada, kolam ikan, tambak, kandang ayam, sapi) dengan kelas S1–N, lahan tersedia, dan faktor pembatas (metode faktor pembatas FAO).
+- Baru: **lapisan peta** kesesuaian, tutupan lahan, elevasi, curah hujan, sawit & tambang, kepadatan penduduk, dan indeks kekayaan relatif.
+- Baru: **Kantong konsumen** di tab Konsumen: pusat kepadatan penduduk, kampus, kos/asrama, perumahan, daya beli relatif (Meta RWI), dan untuk sentra kebun/tambang **perkiraan pekerja perusahaan** (kebun sawit, PKS, tambang) beserta lokasi kantor kebun/site.
+- Skor usaha tematik kini memperhitungkan kesesuaian lahan & iklim serta lokasi perusahaan sebagai pembeli B2B. Analisis AI menerima ringkasan lahan dan demografi.
+- Data OSM & Overture kini juga menyimpan kampus, kos, perumahan (dengan luas), lokasi kebun/tambang/kawasan industri.
+- Dokumentasi metode & teknologi: `docs/METODE.md`.
+
 ## 13-12-2026 — v3.1 Usaha tematik & toko offtaker
 - Baru: tab **Usaha tematik** untuk 8 jenis usaha (ayam petelur, ayam pedaging, ikan air tawar, sayuran, buah, kopi, sapi & kambing, padi & beras). Tiap tema punya skor 0–100, rantai nilai (pemasok input → produsen → offtaker → pengguna akhir), ukuran pasar, kesetaraan dengan usaha standar (mis. "setara 15 kandang layer 5.000 ekor"), daftar prospek dengan telepon/WhatsApp, ide usaha, risiko, dan pertanyaan validasi. Peringkat semua tema ditampilkan di tab ini dan di Ringkasan.
 - Baru: **rasio pasokan provinsi** (produksi per kapita vs nasional, BPS 2024–2025) untuk telur, ayam pedaging, daging sapi, dan ikan budidaya air tawar di Jawa & Kalimantan. Contoh: Kalimantan Tengah hanya ±8% rata-rata nasional untuk telur.

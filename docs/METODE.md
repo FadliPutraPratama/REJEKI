@@ -1,0 +1,55 @@
+# Metode & teknologi REJEKI
+
+Ringkasan cara REJEKI menilai potensi komoditas dari **geodata potensi alam** dan **geodata demografi**, serta teknologi yang ditinjau.
+
+## 1. Potensi alam (tab *Lahan & iklim*)
+
+### Data yang dipakai (atlas 1 km, `data/atlas/`, dibangun `scripts/build_atlas.py`)
+| Lapisan | Sumber | Resolusi asal | Catatan |
+|---|---|---|---|
+| Elevasi & kemiringan | Copernicus DEM GLO-90 (AWS Open Data) | 90 m | kemiringan dihitung di 90 m lalu dirata-rata per sel |
+| Tutupan lahan, air, permukiman | ESA WorldCover 2021 v200 (AWS) | 10 m | dibaca tiap 50 m → fraksi 9 kelas per sel; jarak ke air tawar, pantai, permukiman |
+| Iklim normal | CHELSA V2.1 1981–2010 | 1 km | suhu rata-rata, hujan tahunan, jumlah bulan kering (<100 mm) & basah (>200 mm) |
+| Tanah | ISRIC SoilGrids 2.0 agregat 1 km | 1 km | pH & tekstur 15–30 cm, karbon organik 0–5 cm (indikasi gambut) |
+| Kebun sawit | Descals et al. 2024, *Global oil palm extent 2021* | 10 m | industri vs rakyat |
+| Tambang | Maus et al. 2022, *Global mining polygons v2* | vektor | luas tapak tambang |
+| Daya beli relatif | Meta Data for Good, *Relative Wealth Index* (HDX) | ±2,4 km | indeks −1,5…+2,5 |
+
+### Data langsung saat memindai
+- **NASA POWER** (API bulanan, 0,5°, domain publik, CORS terbuka): curah hujan & suhu 1991–tahun lalu → tren per dekade, pola bulanan, anomali 5 tahun terakhir.
+
+### Metode kesesuaian lahan
+- Kerangka **FAO Framework for Land Evaluation** (faktor pembatas / hukum minimum): tiap faktor (elevasi, suhu, hujan, bulan kering, pH, kemiringan, jarak air, jarak pantai, gambut, kepadatan bangunan, pakan hijauan, jarak pasar) diberi nilai 0–1; nilai sel = faktor terendah.
+- Kelas S1 (≥0,75), S2 (0,5–0,75), S3 (0,25–0,5), N (<0,25). Faktor pembatas utama ditampilkan.
+- Syarat tumbuh indikatif 23 komoditas/usaha dari FAO ECOCROP dan *Petunjuk Teknis Evaluasi Lahan untuk Komoditas Pertanian* (BBSDLP, 2011), disesuaikan untuk tanah masam & iklim basah Kalimantan.
+- **Lahan tersedia** = sawah/tanaman + rumput + semak + 30% lahan terbuka (hutan tidak dihitung agar tidak mendorong pembukaan hutan).
+- Zona agroklimat Oldeman diperkirakan dari jumlah bulan basah & kering.
+- Skor usaha tematik dikalikan **faktor lahan** (×0,75–1,2) dari persen jangkauan yang sesuai.
+
+## 2. Demografi (tab *Konsumen* → *Kantong konsumen*)
+- **Kantong penduduk**: puncak lokal grid WorldPop 2025 1 km, dijumlah 3×3 sel (±1,5 km), dengan kampus/kos/perumahan dalam 2 km.
+- **Kampus, kos/asrama, perumahan, lokasi perusahaan**: OSM (Geofabrik, termasuk luas poligon perumahan/kawasan) + Overture Maps Places, diklasifikasikan dari nama & kategori.
+- **Pekerja perusahaan (sentra kebun & tambang)**:
+  - kebun sawit industri × 0,10 pekerja/ha (rasio pekerja kebun, kajian IPB 2021);
+  - pabrik kelapa sawit × ±158 pekerja (PKS 30 t TBS/jam, Siregar 2005);
+  - tapak tambang × 0,39 pekerja/ha (308.107 TKI + 2.074 TKA sektor pertambangan 2023, ESDM ÷ 8.020 km² tapak tambang Indonesia, Maus et al.).
+  - Pekerja ditampilkan sebagai **saluran B2B** (koperasi karyawan, kantin, mess) dan masuk skor tematik sebagai pengguna akhir.
+- **Daya beli relatif**: Meta RWI rata-rata berbobot luas.
+
+## 3. Teknologi yang ditinjau
+| Teknologi | Status | Alasan |
+|---|---|---|
+| COG + range request (GDAL/rasterio) di GitHub Actions | **dipakai** | bangun atlas tanpa server; data statis di GitHub Pages |
+| DuckDB + S3 Overture | **dipakai** | ambil jutaan POI per wilayah dalam detik |
+| NASA POWER API | **dipakai** | gratis termasuk komersial, CORS, data 1981–kini |
+| Open-Meteo (arsip & CMIP6) | ditinjau | bagus & CORS, tetapi API gratis hanya non-komersial |
+| CHIRPS (hujan 5 km harian) | kandidat | lebih detail untuk hujan; perlu pemrosesan besar |
+| Google Earth Engine / Planetary Computer | kandidat | NDVI Sentinel-2 musiman (produktivitas lahan), banjir; butuh akun/server |
+| JRC Global Surface Water | kandidat | frekuensi genangan musiman (risiko banjir, potensi kolam) |
+| VIIRS lampu malam (Black Marble) | kandidat | aktivitas ekonomi; unduhan butuh login NASA Earthdata |
+| Google Open Buildings v3 | kandidat | jumlah bangunan → rumah tangga & perumahan baru; data sangat besar |
+| Peta gambut KLHK / BRGM, konsesi HGU/IUP (ESDM One Map) | kandidat | batas resmi; ketersediaan & lisensi perlu dicek |
+| BPS Susenas per kab/kota | **dipakai** | konsumsi lokal (lihat tab Usaha tematik) |
+
+## 4. Batasan
+Resolusi 1 km cocok untuk penyaringan awal. Syarat tumbuh disederhanakan; tidak menggantikan uji tanah, survei hidrologi, atau status lahan (kawasan hutan, HGU, izin). Perkiraan pekerja adalah rasio rata-rata, bukan data perusahaan.

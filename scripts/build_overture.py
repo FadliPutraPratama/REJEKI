@@ -32,7 +32,12 @@ NAME_RX = (r'telur|telor|ayam|unggas|broiler|petelur|puyuh|bebek|itik|karkas|\br
            r'bandar (sayur|ikan|buah|cabai|beras|ayam)|sembako|kelontong|frozen|cold storage|martabak|\broti\b|bakery|\bkue\b|'
            r'bakso|\bbaso\b|\bsate\b|\bsoto\b|geprek|penyet|lalapan|pecel|seafood|katering|catering|\bjus\b|juice|rujak|'
            r'warung makan|rumah makan|warteg|peternak|\bfarm\b|kebun|\btani\b|pertanian|pupuk|saprotan|koperasi|\bkud\b|'
-           r'japfa|charoen|pokphand|malindo|wonokoyo|ciomas|sierad|\bpasar\b|sppg|dapur (mbg|gizi|sehat)|makan bergizi')
+           r'japfa|charoen|pokphand|malindo|wonokoyo|ciomas|sierad|\bpasar\b|sppg|dapur (mbg|gizi|sehat)|makan bergizi|'
+           # demografi: kampus, kos, perumahan, lokasi perusahaan kebun/tambang/industri (kantong konsumen)
+           r'universitas|institut|politeknik|sekolah tinggi|\bstie\b|\bstikes\b|\bstmik\b|akademi|\bkost?\b|kos-?kosan|asrama|rusunawa|'
+           r'perumahan|\bperum\b|griya|residence|regency|\bcluster\b|townhouse|kompleks|komplek|\bestate\b|afdeling|\bafd\b|emplas|'
+           r'\bmess\b|base ?camp|basecamp|\bcamp\b|plantation|perkebunan|tambang|mining|\bcoal\b|batu ?bara|nikel|bauksit|smelter|hauling|'
+           r'\bjetty\b|kawasan industri|industrial (estate|park)|pabrik|\bpks\b|palm oil')
 
 # Kategori Overture (taxonomy.primary) yang disimpan walau namanya tidak cocok leksikon
 CAT_WL = ['grocery_store', 'organic_grocery_store', 'food_and_beverage_store', 'specialty_foods_store', 'produce_store',
@@ -41,7 +46,8 @@ CAT_WL = ['grocery_store', 'organic_grocery_store', 'food_and_beverage_store', '
           'fish_farm_hatchery', 'agriculture', 'agricultural_service', 'agricultural_cooperative', 'farmers_market',
           'night_market', 'market', 'public_market', 'bakery', 'chicken_restaurant', 'seafood_restaurant',
           'coffee_roastery', 'coffee_shop', 'livestock_breeder', 'livestock_feed_and_supply_store', 'feed_store',
-          'farm_equipment_and_supply', 'farming_equipment_store', 'catering_service', 'caterer']
+          'farm_equipment_and_supply', 'farming_equipment_store', 'catering_service', 'caterer',
+          'college_university', 'b2b_mining', 'dormitory', 'industrial_estate']
 
 STAC = 'https://stac.overturemaps.org/catalog.json'
 

@@ -94,6 +94,7 @@
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected="true" data-t="ring">Ringkasan</button>
       <button role="tab" aria-selected="false" data-t="tema">Usaha tematik</button>
+      <button role="tab" aria-selected="false" data-t="lahan">Lahan & iklim</button>
       <button role="tab" aria-selected="false" data-t="pasar">Pasar</button>
       <button role="tab" aria-selected="false" data-t="off">Offtaker</button>
       <button role="tab" aria-selected="false" data-t="kon">Konsumen</button>
@@ -130,6 +131,13 @@
       <p class="note">Pilih jenis usaha untuk melihat seberapa layak area ini: permintaan, kekurangan pasokan provinsi, <b>offtaker</b> (agen, pengepul, RPA, grosir), <b>pengguna akhir</b> (warung, martabak, kedai kopi, dapur SPPG), <b>pemasok input</b>, dan produsen yang sudah ada.</p>
       <div class="filters" id="temaf" role="group" aria-label="Pilih tema usaha"></div>
       <div id="temaout"><p class="empty">Pindai area dulu, lalu pilih tema usaha.</p></div>
+    </div>
+
+    <!-- LAHAN & IKLIM -->
+    <div class="pane" id="p-lahan" role="tabpanel" hidden>
+      <p class="note">Potensi alam di jangkauan: elevasi & kemiringan, iklim (suhu, curah hujan, bulan kering/basah) dan tren cuaca 1991–sekarang, tanah (pH, tekstur, gambut), air, tutupan lahan, kebun sawit & tambang, lalu <b>kesesuaian lahan</b> untuk 23 komoditas dan usaha.</p>
+      <div class="bar" style="margin:6px 0 10px;align-items:center"><label class="note" for="lyr">Lapisan peta:</label><select id="lyr" class="inp" style="height:36px"><option value="">Tidak ada</option><option value="suit">Kesesuaian komoditas terpilih</option><option value="lc">Tutupan lahan</option><option value="elev">Elevasi</option><option value="precip">Curah hujan tahunan</option><option value="oilpalm">Kebun sawit & tambang</option><option value="pop">Kepadatan penduduk</option><option value="rwi">Indeks kekayaan relatif</option></select><select id="lyrc" class="inp" style="height:36px" aria-label="Komoditas untuk lapisan kesesuaian"></select></div>
+      <div id="lahanout"><p class="empty">Pindai area untuk melihat potensi lahan & iklim.</p></div>
     </div>
 
     <!-- PASAR -->
@@ -218,6 +226,7 @@
       <div class="box">
         <h3>Sumber data</h3>
         <label class="note"><input type="checkbox" id="cosm"> OpenStreetMap: pasar, industri, konsumen besar, toko — gratis, data dalam situs (Jawa &amp; Kalimantan)</label><br>
+        <label class="note"><input type="checkbox" id="catl"> Atlas lahan &amp; iklim 1 km (DEM, WorldCover, CHELSA, SoilGrids, sawit, tambang, RWI) + tren cuaca NASA POWER — gratis</label><br>
         <label class="note"><input type="checkbox" id="covt"> Overture Maps Places: toko kecil &amp; usaha pangan (toko telur, agen ayam, lapak ikan, kedai kopi…) dengan telepon — gratis, data dalam situs (Jawa &amp; Kalimantan)</label><br>
         <label class="note"><input type="checkbox" id="cmb"> Mapbox Search: pasar, pedagang, grosir, pabrik, gudang, kebun, SPPG, katering, dengan telepon &amp; jam buka</label><br>
         <label class="note"><input type="checkbox" id="cpop"> Estimasi penduduk (WorldPop 2025, 1 km) — gratis, data dalam situs</label>
@@ -257,6 +266,8 @@
         <ul class="note" style="padding-left:18px;margin:0">
           <li>Pasar, industri, dan konsumen besar: OpenStreetMap (data mingguan dalam situs, Overpass di luar Jawa &amp; Kalimantan) dan Mapbox Search Box.</li>
           <li>Toko &amp; usaha kecil (offtaker, pengguna akhir, pemasok input, produsen): Overture Maps Places (diperbarui bulanan), OpenStreetMap, Mapbox, dan Google (opsional), lalu diklasifikasikan dengan leksikon nama Bahasa Indonesia + kategori sumber.</li>
+          <li>Lahan &amp; iklim: atlas 1 km dari Copernicus DEM, ESA WorldCover 2021, CHELSA V2.1, ISRIC SoilGrids, peta sawit Descals et al., poligon tambang Maus et al.; tren cuaca bulanan 1991–kini dari NASA POWER. Kesesuaian komoditas: metode faktor pembatas FAO dengan syarat tumbuh indikatif (ECOCROP, BBSDLP).</li>
+          <li>Kantong konsumen: grid WorldPop, kampus/kos/perumahan/lokasi perusahaan dari OSM &amp; Overture, daya beli relatif dari Meta Relative Wealth Index, pekerja perusahaan diperkirakan dari luas kebun/tambang × rasio pekerja.</li>
           <li>Usaha tematik: rasio produksi provinsi per kapita (BPS 2024–2025) dan asumsi kapasitas usaha standar yang bisa diubah.</li>
           <li>Penduduk: grid WorldPop Global2 R2025A (Indonesia 2025, 1 km), dijumlahkan per area jangkauan.</li>
           <li>Ukuran pasar konsumen: penduduk × konsumsi rumah tangga per kapita BPS Susenas 2024 (tidak termasuk makan di luar rumah).</li>
@@ -299,9 +310,11 @@
 <script src="js/config.js?v=__BUILD__"></script>
 <script src="js/data.js?v=__BUILD__"></script>
 <script src="js/tema.js?v=__BUILD__"></script>
+<script src="js/lahan.js?v=__BUILD__"></script>
 <script src="js/pop.js?v=__BUILD__"></script>
 <script src="js/osm.js?v=__BUILD__"></script>
 <script src="js/ovt.js?v=__BUILD__"></script>
+<script src="js/atlas.js?v=__BUILD__"></script>
 <script src="js/app.js?v=__BUILD__"></script>
 </body>
 </html>

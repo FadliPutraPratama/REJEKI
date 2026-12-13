@@ -13,7 +13,7 @@ import osmium
 
 KEEP_TAGS = ('name', 'amenity', 'shop', 'tourism', 'man_made', 'industrial', 'landuse', 'building', 'harbour',
              'craft', 'military', 'product', 'produce', 'operator', 'phone', 'contact:phone', 'website',
-             'stars', 'beds', 'rooms', 'cuisine', 'religion', 'description')
+             'stars', 'beds', 'rooms', 'cuisine', 'religion', 'description', '_ha', 'crop')
 AMEN = {'marketplace', 'restaurant', 'cafe', 'fast_food', 'food_court', 'school', 'kindergarten', 'college',
         'university', 'hospital', 'clinic', 'doctors', 'ferry_terminal'}
 SHOP = {'wholesale', 'supermarket', 'seafood', 'greengrocer', 'butcher', 'farm', 'agrarian', 'convenience',
@@ -34,7 +34,9 @@ THEME_RE = re.compile(r'telur|telor|ayam|unggas|broiler|puyuh|karkas|\brpa\b|dag
                       r'beras|gabah|penggilingan|grosir|\bagen\b|distribut|supplier|pemasok|pengepul|\bbakul\b|sembako|frozen|'
                       r'martabak|\broti\b|bakery|\bkue\b|bakso|\bsate\b|\bsoto\b|geprek|penyet|lalapan|pecel|seafood|\bjus\b|'
                       r'juice|rujak|rumah makan|warung makan|peternak|\bfarm\b|kebun|\btani\b|pupuk|saprotan|japfa|charoen|'
-                      r'kelompok tani|gapoktan', re.I)
+                      r'kelompok tani|gapoktan|universitas|institut|politeknik|sekolah tinggi|akademi|\bkost?\b|asrama|rusunawa|'
+                      r'perumahan|\bperum\b|griya|residence|regency|\bestate\b|afdeling|emplas|\bmess\b|base ?camp|'
+                      r'tambang|mining|batu ?bara|\bcoal\b|nikel|bauksit|hauling|\bjetty\b|kawasan industri', re.I)
 
 
 def classify(t):
@@ -52,7 +54,7 @@ def classify(t):
         return 'full'
     if name and THEME_RE.search(name) and not any(k in t for k in ('highway', 'railway', 'place', 'boundary', 'natural', 'waterway', 'route')):
         return 'full'
-    if name and t.get('landuse') in ('aquaculture', 'animal_keeping', 'farmyard'):
+    if name and t.get('landuse') in ('aquaculture', 'animal_keeping', 'farmyard', 'residential', 'quarry'):
         return 'full'
     if t.get('amenity') == 'place_of_worship':
         return 'count'
@@ -95,11 +97,17 @@ class H(osmium.SimpleHandler):
         kind = classify(t)
         if not kind:
             return
-        la = lo = 0.0; c = 0
+        la = lo = 0.0; c = 0; pts = []
         for nd in w.nodes:
             if nd.location.valid():
-                la += nd.location.lat; lo += nd.location.lon; c += 1
+                la += nd.location.lat; lo += nd.location.lon; c += 1; pts.append((nd.location.lon, nd.location.lat))
         if c:
+            if len(pts) > 3 and pts[0] == pts[-1] and ('landuse' in t or 'amenity' in t):
+                # luas poligon (ha) untuk perumahan, kawasan industri, tambang, kampus
+                k = math.cos(math.radians(la / c)) * 111320; a2 = 0.0
+                for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                    a2 += (x0 * k) * (y1 * 110574) - (x1 * k) * (y0 * 110574)
+                t = dict(t); t['_ha'] = str(round(abs(a2) / 2 / 10000, 1))
             self.add('w%d' % w.id, la / c, lo / c, t, kind)
 
 

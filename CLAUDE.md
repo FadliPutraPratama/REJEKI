@@ -29,6 +29,8 @@ Aplikasi web statis (HTML/CSS/JS murni, tanpa build) untuk observasi pasar fisik
 - Usaha tematik & model toko: `js/tema.js` (THEMES, SHOP_MODELS, leksikon, PROV, ITEMS). Leksikon nama dipakai juga sebagai saringan di `scripts/build_overture.py` (NAME_RX) dan `scripts/build_osm.py` (THEME_RE): bila menambah kata kunci model baru, tambahkan juga di kedua skrip itu. Skor tematik dihitung di `themeEval()` (js/app.js).
 - Uji klasifikasi cepat: muat `js/data.js` + `js/tema.js` di Node dengan `global.window={}` lalu panggil `REJEKI_TEMA.classify(nama, [kategori])`.
 
+- Atlas lahan & iklim: `data/atlas/` dibangun oleh workflow `Bangun atlas lahan & iklim` (`scripts/build_atlas.py`, saat skrip berubah atau manual). Grid sejajar `data/pop`. Kesesuaian & demografi pekerja di `js/lahan.js`; analisis di `landAnalyze()`/`demoAnalyze()` (js/app.js). Metode di `docs/METODE.md`.
+
 ## Arah pengembangan
 
 Lihat `docs/ROADMAP.md`.

@@ -1,0 +1,38 @@
+name: Bangun atlas lahan & iklim
+
+# Membangun grid 1 km potensi alam (elevasi, iklim, tanah, tutupan lahan, sawit, tambang, RWI) untuk Jawa & Kalimantan.
+# Sumber statis, jadi hanya dijalankan saat skrip berubah atau manual dari tab Actions.
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/build_atlas.py']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-atlas
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install rasterio numpy scipy pyogrio geopandas requests
+      - name: Bangun atlas
+        run: python3 scripts/build_atlas.py data/atlas /tmp/atlas_cache
+      - name: Commit bila berubah
+        run: |
+          git config user.name "rejeki-bot"
+          git config user.email "rejeki-bot@users.noreply.github.com"
+          git add -A data/atlas
+          if git diff --cached --quiet; then echo "Tidak ada perubahan"; exit 0; fi
+          git commit -m "Atlas lahan & iklim diperbarui $(date +%Y-%m-%d)"
+          git pull --rebase origin main
+          git push

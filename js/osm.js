@@ -40,10 +40,11 @@ window.REJEKI_OSM = (() => {
   const NAME_O = /(PKS|pabrik|mill|penggilingan|gudang|bulog|koperasi|KUD|cold storage|pelelangan|tapioka|crumb|pengepul|distributor|pelabuhan|dermaga|RPH|rumah potong)/i;
   const NAME_C = /(SPPG|dapur (MBG|gizi|sehat)|makan bergizi|pemenuhan gizi|katering|catering|jasa boga|pesantren|ponpes|asrama|yonif|kodim|batalyon|brimob)/i;
   const TQ = () => window.REJEKI_TEMA && window.REJEKI_TEMA.QUICK;
+  const DEMO_RE = /universitas|institut|politeknik|sekolah tinggi|akademi|\bkost?\b|asrama|rusunawa|perumahan|\bperum\b|griya|residence|regency|\bestate\b|afdeling|emplas|\bmess\b|base ?camp|tambang|mining|batu ?bara|\bcoal\b|hauling|\bjetty\b|kawasan industri/i;
   const SHOP_T = /^(butcher|seafood|greengrocer|coffee|frozen_food|pastry|deli|agrarian|farm|wholesale)$/;
   function isMain(t) {
     const n = t.name || '';
-    if (n && (SHOP_T.test(t.shop || '') || /^(aquaculture|animal_keeping|farmyard)$/.test(t.landuse || '') || (TQ() && TQ().test(n)))) return true;
+    if (n && (SHOP_T.test(t.shop || '') || /^(aquaculture|animal_keeping|farmyard|residential|quarry)$/.test(t.landuse || '') || (TQ() && TQ().test(n)) || DEMO_RE.test(n))) return true;
     return t.amenity === 'marketplace' || (SHOP_M.test(t.shop || '') && n) || NAME_M.test(n) || t.man_made === 'works' || 'industrial' in t ||
       (t.landuse === 'industrial' && n) || (/^(warehouse|industrial)$/.test(t.building || '') && n) || 'harbour' in t || t.landuse === 'port' ||
       t.amenity === 'ferry_terminal' || NAME_O.test(n);
