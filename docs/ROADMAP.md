@@ -8,12 +8,16 @@ Tujuan: alat yang efisien dan informatif untuk menemukan **di mana menjual, kepa
 3. Satu ketukan dari HP di lapangan: lokasi → pindai → hubungi/rute.
 4. Angka selalu dengan sumber dan tingkat keyakinan.
 
-## Sudah ada (v3.0)
+## Sudah ada (v3.1)
 - Tiga lensa + skor REJEKI, estimasi penduduk & pasar konsumen, konsumen besar, offtaker per peran, cocokkan bisnis, rute, survei harga, AI, PWA.
+- Usaha tematik (8 tema) dengan skor, rantai nilai, rasio pasokan provinsi, konsumsi kab/kota, kesetaraan usaha standar.
+- Klasifikasi 40 model toko/usaha (offtaker, pengguna akhir, input, produsen) dari OSM, Overture Places, Mapbox, Google.
 
 ## Infrastruktur data
 - `data/pop/` — penduduk WorldPop 2025 (statis).
-- `data/osm/` — POI OSM Jawa & Kalimantan, dibangun ulang otomatis tiap Senin dari Geofabrik. Tambah wilayah: tambahkan nama ekstrak Geofabrik di `.github/workflows/build-osm.yml`.
+- `data/osm/` — POI OSM Jawa & Kalimantan, dibangun ulang otomatis tiap Senin dari Geofabrik.
+- `data/ovt/` — Overture Maps Places Jawa & Kalimantan (toko & usaha pangan), dibangun ulang tiap bulan (workflow `Bangun data Overture`, DuckDB langsung dari S3 publik Overture).
+- `data/konsumsi_kab.json` — BPS Susenas 2024 per kab/kota (statis; perbarui saat Susenas baru terbit). Tambah wilayah: tambahkan nama ekstrak Geofabrik di `.github/workflows/build-osm.yml`.
 
 ## Berikutnya (prioritas)
 | # | Fitur | Lensa | Catatan |
@@ -27,6 +31,15 @@ Tujuan: alat yang efisien dan informatif untuk menemukan **di mana menjual, kepa
 | 7 | Sinkron survei & lokasi tersimpan antar perangkat (login ringan) | Lapangan | butuh backend; opsi: Supabase/Firebase |
 | 8 | Mode kunjungan lapangan: daftar periksa per pasar, foto, harga, kontak | Lapangan | offline-first |
 | 9 | Ekspor laporan PDF bermerek per titik | Semua | |
+
+## Berikutnya untuk usaha tematik
+| # | Fitur | Catatan |
+|---|---|---|
+| T1 | Rasio pasokan provinsi untuk sayur, buah, kopi, padi (BPS produksi hortikultura/perkebunan/padi per provinsi) | tambah kolom di `PROV` (js/tema.js) |
+| T2 | Harga acuan otomatis per tema (PIHPS/Panel Harga) untuk mengisi kolom harga | cek CORS |
+| T3 | Kalkulator kelayakan sederhana per tema (modal, biaya pakan, harga jual, BEP) | asumsi bisa diubah |
+| T4 | Koreksi klasifikasi oleh pengguna (tandai "bukan offtaker") tersimpan lokal | memperbaiki leksikon dari lapangan |
+| T5 | Tema tambahan: itik/bebek, udang/tambak, jagung pakan, sawit plasma, olahan frozen food | tambah di `THEMES` + model |
 
 ## Ide lanjutan
 - Arus komoditas antarwilayah (asal pasokan pasar induk) dari survei.

@@ -12,6 +12,8 @@ Bisa dibuka di laptop dan HP. Di HP pilih *Tambahkan ke layar utama* agar tampil
 
 ## Fitur
 
+- **Usaha tematik**: skor & rantai nilai untuk ayam petelur, ayam pedaging, ikan air tawar, sayuran, buah, kopi, sapi & kambing, padi & beras — termasuk rasio pasokan provinsi dan kesetaraan kapasitas usaha
+- **Toko & agen sebagai offtaker / pengguna akhir**: agen telur, lapak ayam potong, RPA, pengepul ikan, grosir sayur/buah, roastery, poultry shop, warung ayam, martabak, pecel lele, kedai kopi, dll. (Overture Maps + OSM + Mapbox + Google)
 - Jangkauan per radius (5–50 km) atau waktu tempuh (15–60 menit, Mapbox Isochrone)
 - Skor REJEKI 0–100 dengan tiga sub-skor (pasar fisik, offtaker, konsumen) dan temuan utama otomatis
 - Estimasi penduduk per pita jarak dan nilai pasar konsumen bulanan (isi harga sendiri atau dari survei)
@@ -27,6 +29,10 @@ Bisa dibuka di laptop dan HP. Di HP pilih *Tambahkan ke layar utama* agar tampil
 | `css/rejeki.css` | Gaya tampilan (responsif) |
 | `js/app.js` | Logika aplikasi |
 | `js/data.js` | Komoditas, jenis tempat, profil wilayah, konsumsi per kapita |
+| `js/tema.js` | Tema usaha, leksikon & klasifikasi model toko, produksi provinsi, konsumsi kab/kota |
+| `js/ovt.js` | Pembaca tile Overture Places |
+| `data/ovt/` | Overture Maps Places (toko & usaha pangan) Jawa & Kalimantan, tile 0,25°, bulanan |
+| `data/konsumsi_kab.json` | BPS Susenas 2024 konsumsi per kapita per kab/kota |
 | `js/pop.js` | Pembaca grid penduduk |
 | `js/config.js` | Konfigurasi publik; token Mapbox diisi saat deploy dari secret `MAPBOX_TOKEN` |
 | `data/pop/` | Grid penduduk WorldPop 2025, 1 km, per tile 1° |
@@ -40,4 +46,4 @@ Tidak ada langkah build. Ubah file, commit, push ke `main` — GitHub Actions me
 
 ## Sumber data
 
-OpenStreetMap (Overpass), Mapbox Search Box/Isochrone/Matrix/Optimization, WorldPop Global2 R2025A, BPS (Susenas 2024), Bapanas, profil Bappeda/BPS kabupaten. Skor adalah heuristik pembanding, bukan studi kelayakan.
+OpenStreetMap (Geofabrik/Overpass), Overture Maps Places, Mapbox Search Box/Isochrone/Matrix/Optimization, WorldPop Global2 R2025A, BPS (Susenas 2024 nasional & kab/kota, produksi peternakan & perikanan per provinsi 2024–2025), USDA FAS (kopi), Bapanas, profil Bappeda/BPS kabupaten. Skor adalah heuristik pembanding, bukan studi kelayakan.

@@ -39,8 +39,11 @@ window.REJEKI_OSM = (() => {
   const NAME_M = /^(pasar|pusat grosir|tpi |tempat pelelangan)/i;
   const NAME_O = /(PKS|pabrik|mill|penggilingan|gudang|bulog|koperasi|KUD|cold storage|pelelangan|tapioka|crumb|pengepul|distributor|pelabuhan|dermaga|RPH|rumah potong)/i;
   const NAME_C = /(SPPG|dapur (MBG|gizi|sehat)|makan bergizi|pemenuhan gizi|katering|catering|jasa boga|pesantren|ponpes|asrama|yonif|kodim|batalyon|brimob)/i;
+  const TQ = () => window.REJEKI_TEMA && window.REJEKI_TEMA.QUICK;
+  const SHOP_T = /^(butcher|seafood|greengrocer|coffee|frozen_food|pastry|deli|agrarian|farm|wholesale)$/;
   function isMain(t) {
     const n = t.name || '';
+    if (n && (SHOP_T.test(t.shop || '') || /^(aquaculture|animal_keeping|farmyard)$/.test(t.landuse || '') || (TQ() && TQ().test(n)))) return true;
     return t.amenity === 'marketplace' || (SHOP_M.test(t.shop || '') && n) || NAME_M.test(n) || t.man_made === 'works' || 'industrial' in t ||
       (t.landuse === 'industrial' && n) || (/^(warehouse|industrial)$/.test(t.building || '') && n) || 'harbour' in t || t.landuse === 'port' ||
       t.amenity === 'ferry_terminal' || NAME_O.test(n);

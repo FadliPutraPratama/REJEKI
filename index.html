@@ -93,6 +93,7 @@
     <div class="where" id="where"><span>Titik belum dipilih</span></div>
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected="true" data-t="ring">Ringkasan</button>
+      <button role="tab" aria-selected="false" data-t="tema">Usaha tematik</button>
       <button role="tab" aria-selected="false" data-t="pasar">Pasar</button>
       <button role="tab" aria-selected="false" data-t="off">Offtaker</button>
       <button role="tab" aria-selected="false" data-t="kon">Konsumen</button>
@@ -124,6 +125,13 @@
       </div>
     </div>
 
+    <!-- USAHA TEMATIK -->
+    <div class="pane" id="p-tema" role="tabpanel" hidden>
+      <p class="note">Pilih jenis usaha untuk melihat seberapa layak area ini: permintaan, kekurangan pasokan provinsi, <b>offtaker</b> (agen, pengepul, RPA, grosir), <b>pengguna akhir</b> (warung, martabak, kedai kopi, dapur SPPG), <b>pemasok input</b>, dan produsen yang sudah ada.</p>
+      <div class="filters" id="temaf" role="group" aria-label="Pilih tema usaha"></div>
+      <div id="temaout"><p class="empty">Pindai area dulu, lalu pilih tema usaha.</p></div>
+    </div>
+
     <!-- PASAR -->
     <div class="pane" id="p-pasar" role="tabpanel" hidden>
       <details class="fold" id="komfold" open>
@@ -144,7 +152,7 @@
 
     <!-- OFFTAKER -->
     <div class="pane" id="p-off" role="tabpanel" hidden>
-      <p class="note">Calon <b>pembeli volume besar</b> (pabrik, pengolah, TPI, RPH, gudang, koperasi, pelabuhan) dan <b>mitra pemasok</b> (kebun, peternakan, saprotan). Sumber: OpenStreetMap dan Mapbox.</p>
+      <p class="note">Calon <b>pembeli</b>: pabrik, pengolah, TPI, RPH, gudang, koperasi, serta <b>toko & agen</b> (agen telur, lapak ayam potong, pengepul ikan, grosir sayur/buah, roastery). Juga <b>pemasok input</b> (pakan, DOC, bibit, saprotan) dan <b>produsen</b> (peternakan, kolam, kebun). Sumber: OpenStreetMap, Overture Maps, Mapbox, Google.</p>
       <div class="filters" id="offrole"></div>
       <div class="filters" id="offf"></div>
       <div id="offlist"><p class="empty">Belum ada pindaian.</p></div>
@@ -209,7 +217,8 @@
       </div>
       <div class="box">
         <h3>Sumber data</h3>
-        <label class="note"><input type="checkbox" id="cosm"> OpenStreetMap (Overpass): pasar, industri, konsumen besar — gratis</label><br>
+        <label class="note"><input type="checkbox" id="cosm"> OpenStreetMap: pasar, industri, konsumen besar, toko — gratis, data dalam situs (Jawa &amp; Kalimantan)</label><br>
+        <label class="note"><input type="checkbox" id="covt"> Overture Maps Places: toko kecil &amp; usaha pangan (toko telur, agen ayam, lapak ikan, kedai kopi…) dengan telepon — gratis, data dalam situs (Jawa &amp; Kalimantan)</label><br>
         <label class="note"><input type="checkbox" id="cmb"> Mapbox Search: pasar, pedagang, grosir, pabrik, gudang, kebun, SPPG, katering, dengan telepon &amp; jam buka</label><br>
         <label class="note"><input type="checkbox" id="cpop"> Estimasi penduduk (WorldPop 2025, 1 km) — gratis, data dalam situs</label>
         <label class="fl" for="cdepth">Kedalaman pindai Mapbox</label>
@@ -221,7 +230,7 @@
       </div>
       <div class="box">
         <h3>Google Maps (opsional)</h3>
-        <p class="note">Aktifkan Maps JavaScript API + Places API (New). Menambah tombol "Baca ulasan Google" di tiap pasar dan pindai pasar dari Google.</p>
+        <p class="note">Aktifkan Maps JavaScript API + Places API (New). Menambah tombol "Baca ulasan Google", pindai pasar dari Google, dan pencarian Google di "Pindai tema lebih dalam" (cakupan toko kecil paling lengkap; berbayar per permintaan setelah kuota gratis Google).</p>
         <div class="bar"><input id="gkey" class="inp" style="flex:1" type="password" placeholder="AIza…"><button id="gscan" class="btn" type="button">Pindai pasar dari Google</button></div>
         <p class="note" id="gstat"></p>
       </div>
@@ -246,7 +255,9 @@
       <div class="box">
         <h3>Tentang data</h3>
         <ul class="note" style="padding-left:18px;margin:0">
-          <li>Pasar, industri, dan konsumen besar: OpenStreetMap (Overpass) dan Mapbox Search Box, diambil langsung saat memindai.</li>
+          <li>Pasar, industri, dan konsumen besar: OpenStreetMap (data mingguan dalam situs, Overpass di luar Jawa &amp; Kalimantan) dan Mapbox Search Box.</li>
+          <li>Toko &amp; usaha kecil (offtaker, pengguna akhir, pemasok input, produsen): Overture Maps Places (diperbarui bulanan), OpenStreetMap, Mapbox, dan Google (opsional), lalu diklasifikasikan dengan leksikon nama Bahasa Indonesia + kategori sumber.</li>
+          <li>Usaha tematik: rasio produksi provinsi per kapita (BPS 2024–2025) dan asumsi kapasitas usaha standar yang bisa diubah.</li>
           <li>Penduduk: grid WorldPop Global2 R2025A (Indonesia 2025, 1 km), dijumlahkan per area jangkauan.</li>
           <li>Ukuran pasar konsumen: penduduk × konsumsi rumah tangga per kapita BPS Susenas 2024 (tidak termasuk makan di luar rumah).</li>
           <li>Waktu tempuh, matriks jarak, dan rute: Mapbox Isochrone, Matrix, dan Optimization API.</li>
@@ -287,8 +298,10 @@
 <script>window.REJEKI_BUILD={sha:'__BUILD__',date:'__DATE__'};</script>
 <script src="js/config.js?v=__BUILD__"></script>
 <script src="js/data.js?v=__BUILD__"></script>
+<script src="js/tema.js?v=__BUILD__"></script>
 <script src="js/pop.js?v=__BUILD__"></script>
 <script src="js/osm.js?v=__BUILD__"></script>
+<script src="js/ovt.js?v=__BUILD__"></script>
 <script src="js/app.js?v=__BUILD__"></script>
 </body>
 </html>

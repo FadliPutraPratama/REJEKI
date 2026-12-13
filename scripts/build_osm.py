@@ -17,13 +17,24 @@ KEEP_TAGS = ('name', 'amenity', 'shop', 'tourism', 'man_made', 'industrial', 'la
 AMEN = {'marketplace', 'restaurant', 'cafe', 'fast_food', 'food_court', 'school', 'kindergarten', 'college',
         'university', 'hospital', 'clinic', 'doctors', 'ferry_terminal'}
 SHOP = {'wholesale', 'supermarket', 'seafood', 'greengrocer', 'butcher', 'farm', 'agrarian', 'convenience',
-        'general', 'kiosk', 'bakery'}
+        'general', 'kiosk', 'bakery', 'coffee', 'frozen_food', 'pastry', 'deli', 'dairy'}
 TOUR = {'hotel', 'guest_house', 'motel', 'hostel', 'resort'}
 PLACE = {'village', 'hamlet', 'suburb', 'neighbourhood', 'town', 'city'}
 NAME_RE = re.compile(r'^(pasar|pusat grosir|tpi |tempat pelelangan)|\b(pks|pabrik|mill|penggilingan|gudang|bulog|'
                      r'koperasi|kud|kopdes|cold storage|pelelangan|tapioka|crumb|pengepul|distributor|pelabuhan|'
                      r'dermaga|rph|rumah potong|sppg|makan bergizi|pemenuhan gizi|katering|catering|jasa boga|'
                      r'pesantren|ponpes|asrama|yonif|kodim|batalyon|brimob)\b|dapur (mbg|gizi|sehat)', re.I)
+
+
+# Leksikon usaha tematik (toko telur, agen ayam, lapak ikan, kedai kopi, …). Jaga sinkron dengan js/tema.js (QUICK)
+# dan scripts/build_overture.py (NAME_RX). Tempat bernama yang cocok disimpan walau tag-nya umum (shop=yes, dll.).
+THEME_RE = re.compile(r'telur|telor|ayam|unggas|broiler|puyuh|karkas|\brpa\b|daging|\bsapi\b|kambing|domba|ternak|jagal|'
+                      r'aqiqah|blantik|ikan|\blele\b|\bnila\b|patin|gurame|gurami|kolam|tambak|benih|bibit|pakan|pelet|poultry|'
+                      r'pemancingan|sayur|cabai|\bcabe\b|bawang|hidropon|\bbuah|durian|pisang|jeruk|mangga|fruit|kopi|coffee|roast|'
+                      r'beras|gabah|penggilingan|grosir|\bagen\b|distribut|supplier|pemasok|pengepul|\bbakul\b|sembako|frozen|'
+                      r'martabak|\broti\b|bakery|\bkue\b|bakso|\bsate\b|\bsoto\b|geprek|penyet|lalapan|pecel|seafood|\bjus\b|'
+                      r'juice|rujak|rumah makan|warung makan|peternak|\bfarm\b|kebun|\btani\b|pupuk|saprotan|japfa|charoen|'
+                      r'kelompok tani|gapoktan', re.I)
 
 
 def classify(t):
@@ -38,6 +49,10 @@ def classify(t):
     if name and (t.get('landuse') in ('industrial', 'military') or t.get('building') in ('warehouse', 'industrial')):
         return 'full'
     if name and NAME_RE.search(name):
+        return 'full'
+    if name and THEME_RE.search(name) and not any(k in t for k in ('highway', 'railway', 'place', 'boundary', 'natural', 'waterway', 'route')):
+        return 'full'
+    if name and t.get('landuse') in ('aquaculture', 'animal_keeping', 'farmyard'):
         return 'full'
     if t.get('amenity') == 'place_of_worship':
         return 'count'

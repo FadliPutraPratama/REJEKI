@@ -5,6 +5,9 @@ name: Bangun data OSM
 on:
   schedule:
     - cron: '17 19 * * 0'   # Senin 02:17 WIB
+  push:
+    branches: [main]
+    paths: ['scripts/build_osm.py']
   workflow_dispatch:
 
 permissions:

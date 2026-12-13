@@ -25,6 +25,10 @@ Aplikasi web statis (HTML/CSS/JS murni, tanpa build) untuk observasi pasar fisik
 
 - Data OSM: `data/osm/` dibangun oleh workflow `Bangun data OSM` (`scripts/build_osm.py`, Geofabrik java + kalimantan, tiap Senin atau manual). Jangan edit tangan. `js/osm.js` memakai tile ini dan jatuh ke Overpass di luar cakupan poligon.
 
+- Data Overture: `data/ovt/` dibangun oleh workflow `Bangun data Overture` (`scripts/build_overture.py`, bulanan atau saat skrip berubah). Jangan edit tangan. `js/ovt.js` membacanya.
+- Usaha tematik & model toko: `js/tema.js` (THEMES, SHOP_MODELS, leksikon, PROV, ITEMS). Leksikon nama dipakai juga sebagai saringan di `scripts/build_overture.py` (NAME_RX) dan `scripts/build_osm.py` (THEME_RE): bila menambah kata kunci model baru, tambahkan juga di kedua skrip itu. Skor tematik dihitung di `themeEval()` (js/app.js).
+- Uji klasifikasi cepat: muat `js/data.js` + `js/tema.js` di Node dengan `global.window={}` lalu panggil `REJEKI_TEMA.classify(nama, [kategori])`.
+
 ## Arah pengembangan
 
 Lihat `docs/ROADMAP.md`.

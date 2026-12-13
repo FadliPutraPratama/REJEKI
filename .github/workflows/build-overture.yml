@@ -1,0 +1,40 @@
+name: Bangun data Overture
+
+# Membangun tile Overture Maps Places (toko kecil & usaha pangan) untuk Jawa & Kalimantan.
+# Jalan otomatis tiap tanggal 3 (Overture rilis bulanan), saat skrip berubah, atau manual dari tab Actions.
+on:
+  schedule:
+    - cron: '41 20 3 * *'   # tgl 4, 03:41 WIB
+  push:
+    branches: [main]
+    paths: ['scripts/build_overture.py']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-overture
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install duckdb
+      - name: Bangun tile
+        run: python3 scripts/build_overture.py data/ovt
+      - name: Commit bila berubah
+        run: |
+          git config user.name "rejeki-bot"
+          git config user.email "rejeki-bot@users.noreply.github.com"
+          git add -A data/ovt
+          if git diff --cached --quiet; then echo "Tidak ada perubahan"; exit 0; fi
+          git commit -m "Data Overture diperbarui $(date +%Y-%m-%d)"
+          git pull --rebase origin main
+          git push
