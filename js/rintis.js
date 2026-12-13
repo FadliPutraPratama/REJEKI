@@ -305,7 +305,7 @@ function suitOf(cropDef, P){
 
 /* ---------- worksheet aktif ---------- */
 const W = Object.assign({sec: 'unggas', model: 'broiler_ch', p: {}, src: 'auto', adj: true, crop: 'cabai_rawit', name: ''}, LS.get('rintis_ws', {}));
-const saveW = () => LS.set('rintis_ws', W);
+const saveW = () => LS.set('rintis_ws', {...W, _last: undefined});
 function params(){
   const m = MM[W.model], defs = m.P(W.p.crop || W.crop), ctx = siteCtx(), adj = locAdj(m, ctx), p = {}, meta = {};
   defs.forEach(d => { let v = d.v, why = null;
@@ -506,6 +506,7 @@ function render(){
 
     <h3 class="dsec">Skala & asumsi <small>ubah angka sesuai penawaran & harga setempat · <b>sumber</b> = angka acuan terbit, <b>asumsi</b> = perkiraan REJEKI</small></h3>
     ${groups.map((g, i) => `<details class="rgrp" ${i < 3 ? 'open' : ''}><summary>${GL[g]}</summary><div class="rform">${defs.filter(d => d.g === g).map(inp).join('')}</div></details>`).join('')}
+    <div class="bar rxl"><span class="note">Lebih nyaman mengisi di Excel? Unduh, ubah kolom kuning, lalu unggah kembali.</span><span class="rxlb"><button class="btn sm" data-ract="xlsx">⬇ Unduh Excel</button><button class="btn sm" data-ract="xlsxin">⬆ Unggah Excel</button></span></div>
     <div class="bar" style="margin-top:6px"><button class="btn sm" data-ract="resetall">Kembalikan semua asumsi</button>
       <label class="tg"><input type="checkbox" id="rtax" ${CFG.rinTax === false ? '' : 'checked'}> Pajak final UMKM 0,5% omzet</label>
       <label class="tg">Tingkat diskonto <input class="inp" type="number" id="rrate" value="${CFG.rinRate ?? 12}" min="0" max="40" step="1" style="width:64px;height:32px">%/thn</label></div>
@@ -540,12 +541,187 @@ function render(){
     <h3 class="dsec">Perizinan & kesiapan</h3><ul class="chk">${PERMIT[m.sec].map((x, i) => `<li><label><input type="checkbox" data-rchk="${m.sec}-p${i}" ${(W.chk || {})[m.sec + '-p' + i] ? 'checked' : ''}> ${esc(x)}</label></li>`).join('')}</ul>
     <h3 class="dsec">Risiko utama & mitigasi</h3><div class="scroll"><table class="t"><tr><th>Risiko</th><th>Mitigasi</th></tr>${RISK[m.sec].map(([a, b]) => `<tr><td>${esc(a)}</td><td class="note">${esc(b)}</td></tr>`).join('')}</table></div>
 
-    <div class="bar" style="margin-top:16px"><input id="rname" class="inp" placeholder="Nama skenario" value="${esc(W.name || '')}" style="flex:1;min-width:160px"><button class="btn pri" data-ract="save">Simpan skenario</button><button class="btn" data-ract="csv">Ekspor CSV</button><button class="btn" data-ract="print">Cetak / PDF</button></div>
+    <div class="bar" style="margin-top:16px"><input id="rname" class="inp" placeholder="Nama skenario" value="${esc(W.name || '')}" style="flex:1;min-width:160px"><button class="btn pri" data-ract="save">Simpan skenario</button><button class="btn" data-ract="xlsx">Unduh Excel</button><button class="btn" data-ract="xlsxin">Unggah Excel</button><button class="btn" data-ract="print">Cetak / PDF</button></div>
     ${saved.length ? `<h3 class="dsec">Bandingkan skenario</h3><div class="scroll"><table class="t"><tr><th>Skenario</th><th class="num">Investasi</th><th class="num">Dana puncak</th><th class="num">Laba/thn</th><th class="num">Balik modal</th><th class="num">IRR</th><th class="num">Lokasi</th><th></th></tr>${saved.map(x => `<tr><td><button class="lnk" data-ropen="${x.id}">${esc(x.name)}</button><br><span class="note">${esc(MM[x.model]?.l || '')}${x.crop ? ' · ' + esc(HCM[x.crop]?.l || '') : ''}</span></td><td class="num">${rp(x.k.cap)}</td><td class="num">${rp(x.k.peak)}</td><td class="num ${x.k.net < 0 ? 'neg' : ''}">${rp(x.k.net)}</td><td class="num">${x.k.pay != null ? fmtDec(x.k.pay / 12, 1) + ' thn' : '–'}</td><td class="num">${x.k.irr != null ? pct(x.k.irr, 1) : '–'}</td><td class="num">${x.k.fit ?? '–'}</td><td><button class="lnk" data-rdel="${x.id}">hapus</button></td></tr>`).join('')}</table></div>` : ''}
     <details class="fold"><summary>Metode & sumber</summary><p class="note">Simulasi bulanan 60 bulan (tanpa kredit pakan/input): investasi di bulan 0, produksi mulai setelah masa pembangunan; biaya siklus dibayar di awal siklus, penjualan di akhir siklus (telur & pakan petelur per bulan). Aset diganti sesuai umur ekonomis; NPV memperhitungkan nilai sisa aset. Laba tahunan = kondisi stabil per siklus × siklus per tahun. Balik modal = investasi ÷ EBITDA tahunan. IRR dari arus kas tahunan + nilai sisa aset. Harga impas = harga jual yang membuat laba bersih = 0. Total dana dibutuhkan = titik terendah kas kumulatif (investasi + modal kerja siklus pertama). Penyesuaian lokasi: cekaman panas unggas di atas 27°C, pertumbuhan ikan di bawah 25°C, hasil hortikultura menurut kesesuaian lahan (metode FAO), dan ongkos angkut Kalimantan. Angka acuan:</p>
       <ul class="note">${Object.values(SRC).map(x => `<li><a href="${x.u}" target="_blank" rel="noopener">${esc(x.l)}</a></li>`).join('')}</ul><p class="note">Hasil adalah perkiraan perencanaan, bukan jaminan. Harga komoditas 2026 sangat berfluktuasi — gunakan tabel sensitivitas & harga impas untuk menilai daya tahan usaha.</p></details>`;
-  W._last = {sim, fitScore, m, p};
+  W._last = {sim, fitScore, m, p, defs, meta, ctx, fit, bep, tor, ab, costParts};
 }
+
+/* ---------- Excel: unduh & unggah ---------- */
+const XL = () => window.REJEKI_XLSX;
+const plain = h => { const d = document.createElement('div'); d.innerHTML = h || ''; return d.textContent.trim(); };
+const SETK = [['_pajak', 'Pajak final UMKM 0,5% omzet', '1 = ya, 0 = tidak'], ['_diskonto', 'Tingkat diskonto (untuk NPV)', '%/thn'], ['_lahan', 'Lahan tersedia (kosongkan bila belum tahu)', 'ha']];
+const num = raw => { if (typeof raw === 'number') return raw; if (typeof raw === 'boolean') return +raw; let t = String(raw ?? '').replace(/rp|%|\s| /gi, ''); if (!t) return NaN;
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, ''); else t = t.replace(',', '.');
+  return Number(t); };
+const optOf = (d, raw) => { const s2 = String(raw ?? '').trim().toLowerCase(); const o = d.opt.find(([k, l]) => k.toLowerCase() === s2 || l.toLowerCase() === s2); return o ? o[0] : null; };
+const xlName = m => 'REJEKI-Rintis-' + String(W.name || m.l).replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '.xlsx';
+
+async function exportXlsx(){
+  const X_ = XL(); if (!X_) return status('Modul Excel belum dimuat; muat ulang halaman.', true);
+  render(); const L0 = W._last; if (!L0) return;
+  const {sim, fitScore, m, p, defs, meta, ctx, fit, bep, tor, ab, costParts} = L0, X = sim.X, st = sim.steady, rate = CFG.rinRate ?? 12;
+  const crop = m.sec === 'horti' ? HCM[p.crop] : null, title = m.l + (crop ? ' · ' + crop.l : ''), now = new Date().toLocaleString('id-ID');
+  const H_ = l => l.map(v => ({v, s: 'h'})), sec = l => [{v: l, s: 'b'}];
+
+  /* Asumsi (lembar yang bisa diisi & diunggah) */
+  const A_ = [[{v: 'REJEKI · Worksheet Rintis — ' + title, s: 't'}],
+    [{v: 'Isi kolom Nilai (kuning), simpan, lalu unggah kembali di tab Rintis → Unggah Excel. Kolom Kunci jangan diubah; kosongkan Nilai untuk memakai bawaan REJEKI.', s: 'm'}],
+    [{v: 'Lokasi: ' + (ctx.P ? plain(ctx.label) : 'belum dipilih (asumsi tanpa penyesuaian lokasi)') + ' · diekspor ' + now, s: 'm'}], [],
+    H_(['Kunci', 'Parameter', 'Nilai', 'Satuan', 'Bawaan REJEKI', 'Grup', 'Sumber / catatan'])];
+  const valid = [], rowN = () => A_.length + 1;
+  valid.push({ref: 'C' + rowN(), list: MODELS.map(x => x.id)});
+  A_.push(['_model', 'Model usaha (kode)', {v: m.id, s: 'in'}, 'kode', m.id, 'Model', m.l + '. Kode lain ada di lembar "Daftar kode"; ganti model = asumsi lain kembali ke bawaan.']);
+  A_.push(['_nama', 'Nama skenario', {v: W.name || '', s: 'in'}, '', '', 'Model', '']);
+  Object.keys(GL).forEach(g => { const ds = defs.filter(d => d.g === g); if (!ds.length) return;
+    A_.push([null, {v: GL[g], s: 'b'}]);
+    ds.forEach(d => { const mt = meta[d.k], src = d.src ? SRC[d.src].l + ' — ' + SRC[d.src].u : 'Asumsi REJEKI — ganti dengan angka setempat';
+      const note = (d.opt ? 'Pilihan: ' + d.opt.map(([k, l]) => k + ' = ' + l).join('; ') + '. ' : '') + (mt.why ? 'Disesuaikan lokasi: ' + mt.why + '. ' : '') + (d.opt ? '' : src);
+      if (d.opt) valid.push({ref: 'C' + rowN(), list: d.opt.map(o => o[0])});
+      A_.push([d.k, d.l, {v: d.opt ? String(p[d.k]) : +p[d.k], s: 'in'}, d.u || (d.opt ? 'kode' : ''), d.opt ? String(mt.def) : mt.def, GL[g], note]); }); });
+  A_.push([null, {v: 'Pengaturan', s: 'b'}]);
+  valid.push({ref: 'C' + rowN(), list: ['1', '0']});
+  A_.push(['_pajak', SETK[0][1], {v: CFG.rinTax === false ? 0 : 1, s: 'in'}, SETK[0][2], 1, 'Pengaturan', '']);
+  A_.push(['_diskonto', SETK[1][1], {v: rate, s: 'in'}, SETK[1][2], 12, 'Pengaturan', 'Biaya modal / bunga pinjaman yang dipakai menghitung NPV']);
+  A_.push(['_lahan', SETK[2][1], {v: ctx.kind === 'tko' ? '' : (W.landHave || ''), s: 'in'}, SETK[2][2], '', 'Pengaturan', ctx.kind === 'tko' ? 'Memakai luas lahan takeover' : '']);
+
+  /* Ringkasan */
+  const unit = X.out.u.split(' ')[0];
+  const R_ = [[{v: 'Ringkasan — ' + title, s: 't'}], [{v: 'Dihitung REJEKI dari lembar Asumsi saat ekspor. Ubah asumsi lalu unggah kembali untuk menghitung ulang.', s: 'm'}], [], H_(['Indikator', 'Nilai', 'Keterangan']),
+    ['Investasi awal (Rp)', {v: sim.capTot, s: 'nb'}, 'Bangunan & peralatan'],
+    ['Total dana dibutuhkan (Rp)', {v: -sim.minC, s: 'nb'}, 'Investasi + modal kerja sampai arus kas positif'],
+    ['Penerimaan per tahun (Rp)', {v: st.r, s: 'n'}, 'Kondisi stabil'],
+    ['Biaya variabel per tahun (Rp)', {v: st.v, s: 'n'}, ''], ['Biaya tetap per tahun (Rp)', {v: st.f, s: 'n'}, ''], ['Pajak UMKM per tahun (Rp)', {v: st.tax, s: 'n'}, ''],
+    ['EBITDA per tahun (Rp)', {v: st.ebitda, s: 'nb'}, 'Laba operasional sebelum penyusutan'], ['Penyusutan per tahun (Rp)', {v: st.dep, s: 'n'}, ''],
+    ['Laba bersih per tahun (Rp)', {v: st.net, s: 'nb'}, 'Setelah penyusutan & pajak'],
+    ['Balik modal (tahun)', sim.pay != null ? {v: sim.pay / 12, s: 'd'} : 'tidak kembali', 'Investasi ÷ EBITDA tahunan'],
+    ['IRR', sim.irr === -1 ? '< −95%' : sim.irr != null ? {v: sim.irr, s: 'p'} : '–', 'Dari arus kas 5 tahun + nilai sisa aset'],
+    [`NPV @${rate}% (Rp)`, {v: sim.npv, s: 'n'}, ''],
+    [`Produksi ${X.out.l.toLowerCase()} per tahun (${X.out.u})`, {v: sim.qYear, s: 'n'}, `${fmtBig(X.out.q)} ${X.out.u} per ${X.out.per}`],
+    [`HPP (Rp/${unit})`, {v: sim.hpp, s: 'n'}, 'Total biaya ÷ produksi'],
+    [`Harga impas (Rp/${unit})`, bep ? {v: bep, s: 'n'} : '–', 'Harga jual yang membuat laba bersih = 0'],
+    ...(defs.find(d => d.k === X.mainKey) ? [[defs.find(d => d.k === X.mainKey).l + ' (asumsi)', {v: +p[X.mainKey], s: 'n'}, '']] : []),
+    ['R/C', sim.rc ? {v: sim.rc, s: 'd'} : '–', 'Penerimaan ÷ total biaya'],
+    ['Kecocokan lokasi (0–100)', fitScore ?? '–', ctx.P ? (ctx.kind === 'tko' ? 'Lahan takeover' : 'Rata-rata area pindai') : 'Belum ada data lokasi'],
+    ['Kebutuhan lahan (m²)', {v: X.land, s: 'n'}, 'Termasuk jarak antarbangunan, jalan, gudang'],
+    [], sec('Investasi awal'), H_(['Komponen', 'Nilai (Rp)', 'Umur ekonomis (thn)'])];
+  const c0 = R_.length + 1; X.cap.forEach(c => R_.push([c.l, {v: c.v, s: 'n'}, c.life]));
+  R_.push([{v: 'Total', s: 'b'}, {f: `SUM(B${c0}:B${R_.length})`, v: sim.capTot, s: 'nb'}]);
+  R_.push([], sec('Struktur biaya tahun stabil'), H_(['Komponen', 'Rp per tahun', 'Porsi']));
+  costParts.forEach(c => R_.push([c.l, {v: c.v, s: 'n'}, {v: c.s, s: 'p'}]));
+
+  /* Laba rugi 5 tahun */
+  const yr = sim.yrs, L_ = [[{v: 'Laba rugi 5 tahun (Rp)', s: 't'}], [{v: 'Tahun 1 termasuk masa pembangunan; kolom "Tahun stabil" = rata-rata siklus × siklus per tahun.', s: 'm'}], [],
+    H_(['', 'Thn 1', 'Thn 2', 'Thn 3', 'Thn 4', 'Thn 5', 'Tahun stabil'])];
+  const lr = (l, k, sty = 'n') => L_.push([l, ...yr.map(y => ({v: y[k], s: sty})), k === 'cash' ? null : {v: st[k], s: sty}]);
+  lr('Penerimaan', 'r'); lr('Biaya variabel', 'v'); lr('Biaya tetap', 'f'); lr('Pajak UMKM', 'tax');
+  const rE = L_.length + 1; L_.push([{v: 'EBITDA', s: 'b'}, ...[...yr, st].map((y, i) => { const c = X_.colL(i + 1); return {f: `${c}${rE - 4}-${c}${rE - 3}-${c}${rE - 2}-${c}${rE - 1}`, v: y.ebitda, s: 'nb'}; })]);
+  lr('Penyusutan', 'dep');
+  const rN = L_.length + 1; L_.push([{v: 'Laba bersih', s: 'b'}, ...[...yr, st].map((y, i) => { const c = X_.colL(i + 1); return {f: `${c}${rN - 2}-${c}${rN - 1}`, v: y.net, s: 'nb'}; })]);
+  lr('Arus kas (termasuk investasi & ganti aset)', 'cash');
+
+  /* Arus kas bulanan */
+  const tR = CFG.rinTax === false ? 0 : .005, K_ = [[{v: 'Arus kas bulanan 60 bulan (Rp)', s: 't'}], [{v: 'Investasi di bulan 0; biaya siklus dibayar di awal siklus, penjualan di akhir siklus.', s: 'm'}], [],
+    H_(['Bulan', 'Penerimaan', 'Biaya variabel', 'Biaya tetap', 'Pajak UMKM', 'Investasi & ganti aset', 'Arus kas', 'Kumulatif'])];
+  for (let i = 0; i < H; i++){ const r = K_.length + 1, rv = Math.round(sim.rev[i]), vc = Math.round(sim.varc[i]), fx = Math.round(sim.fix[i]), tx = Math.round(sim.rev[i] * tR), cf = Math.round(sim.cf[i]), inv = rv - vc - fx - tx - cf;
+    K_.push([i, {v: rv, s: 'n'}, {v: vc, s: 'n'}, {v: fx, s: 'n'}, {v: tx, s: 'n'}, {v: inv, s: 'n'}, {f: `B${r}-C${r}-D${r}-E${r}-F${r}`, v: cf, s: 'n'}, {f: i ? `H${r - 1}+G${r}` : `G${r}`, v: Math.round(sim.cumA[i]), s: 'nb'}]); }
+
+  /* Analisis */
+  const N_ = [[{v: 'Analisis lokasi, sensitivitas & pasar', s: 't'}], [{v: ctx.P ? 'Lokasi: ' + plain(ctx.label) : 'Belum ada data lokasi: pindai area atau analisis lahan di tab Takeover.', s: 'm'}], [],
+    sec('Kecocokan lokasi' + (fitScore != null ? ` — ${fitScore}/100` : '')), H_(['Faktor', 'Kondisi', 'Skor (0–1)', 'Penilaian', 'Catatan'])];
+  fit.forEach(r => N_.push([r.l, r.v, {v: r.s, s: 'd'}, r.s >= .75 ? 'Baik' : r.s >= .45 ? 'Cukup' : 'Lemah', r.note]));
+  N_.push([], sec('Sensitivitas laba bersih per tahun (perubahan ±10% satu asumsi)'), H_(['Asumsi', 'Nilai sekarang', 'Perubahan laba bila −10% (Rp)', 'Perubahan laba bila +10% (Rp)']));
+  tor.forEach(t => N_.push([t.l, +p[t.k], {v: t.lo, s: 'n'}, {v: t.hi, s: 'n'}]));
+  if (ab) N_.push([], sec('Serapan pasar di jangkauan pindai'), H_(['Indikator', 'Nilai', 'Satuan']),
+    ['Produksi per tahun', {v: ab.prod, s: 'n'}, ab.u], [`Kebutuhan rumah tangga ${ab.l.toLowerCase()} per tahun`, {v: ab.dem, s: 'n'}, ab.u], ['Porsi produksi terhadap kebutuhan', {v: ab.share, s: 'p'}, ''],
+    ['Penduduk di jangkauan', {v: ab.P || 0, s: 'n'}, 'jiwa'], ['Offtaker tematik', ab.off, 'tempat'], ['Pengguna akhir tematik', ab.end, 'tempat'], ['Produsen sejenis terpetakan', ab.nProd ?? '–', 'tempat'],
+    ...(ab.top.length ? [['Offtaker terkuat', ab.top.map(o => o.name).join(', ')]] : []));
+
+  /* Skenario tersimpan (bisa dipindah ke perangkat lain) */
+  const saved = LS.get('rintis_saved', []), S_ = [[{v: 'Skenario tersimpan', s: 't'}], [{v: 'Mengunggah file ini di perangkat lain menambahkan skenario di bawah ke tabel perbandingan. Kolom Data jangan diubah.', s: 'm'}], [],
+    H_(['ID', 'Nama', 'Kode model', 'Model', 'Komoditas', 'Investasi (Rp)', 'Dana puncak (Rp)', 'Laba bersih/thn (Rp)', 'Balik modal (thn)', 'IRR', 'Kecocokan lokasi', 'Disimpan', 'Data'])];
+  saved.forEach(x => S_.push([x.id, x.name, x.model, MM[x.model]?.l || '', x.crop ? HCM[x.crop]?.l || x.crop : '', {v: x.k.cap, s: 'n'}, {v: x.k.peak, s: 'n'}, {v: x.k.net, s: 'n'}, x.k.pay != null ? {v: x.k.pay / 12, s: 'd'} : '–', x.k.irr != null ? {v: x.k.irr, s: 'p'} : '–', x.k.fit ?? '–', new Date(x.t || 0).toLocaleDateString('id-ID'), JSON.stringify(x)]));
+
+  /* Daftar kode */
+  const D_ = [[{v: 'Daftar kode', s: 't'}], [{v: 'Salin kode ke kolom Nilai di lembar Asumsi.', s: 'm'}], [], sec('Model usaha (_model)'), H_(['Kode', 'Model', 'Sektor', 'Keterangan'])];
+  MODELS.forEach(x => D_.push([x.id, x.l, SECT[x.sec].l, x.d]));
+  D_.push([], sec('Komoditas hortikultura (crop)'), H_(['Kode', 'Komoditas', 'Sistem yang tersedia']));
+  HC.forEach(c => D_.push([c.id, c.l, Object.keys(SYS).filter(k => c[k]).map(k => SYS[k]).join('; ')]));
+
+  const blob = await X_.write([
+    {name: 'Asumsi', rows: A_, cols: [12, 44, 16, 18, 16, 18, 90], freeze: 5, valid},
+    {name: 'Ringkasan', rows: R_, cols: [44, 20, 52]},
+    {name: 'Laba Rugi', rows: L_, cols: [40, 16, 16, 16, 16, 16, 16], freeze: 4},
+    {name: 'Arus Kas', rows: K_, cols: [8, 16, 16, 16, 14, 20, 16, 18], freeze: 4},
+    {name: 'Analisis', rows: N_, cols: [44, 26, 26, 26, 70]},
+    ...(saved.length ? [{name: 'Skenario', rows: S_, cols: [10, 30, 12, 28, 18, 16, 16, 16, 12, 10, 10, 12, 20], freeze: 4}] : []),
+    {name: 'Daftar kode', rows: D_, cols: [16, 34, 22, 60]},
+  ]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = xlName(m); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+  status('Excel diunduh: ' + a.download);
+}
+
+/** Terapkan baris lembar Asumsi (atau CSV lama) ke worksheet. Mengembalikan null bila tidak ada asumsi. */
+function applyRows(rows){
+  const map = {}, base = {}; let h = rows.findIndex(r => String(r?.[0] ?? '').trim().toLowerCase() === 'kunci');
+  if (h >= 0){ const hdr = rows[h].map(x => String(x ?? '').trim().toLowerCase()), vi = Math.max(0, hdr.indexOf('nilai')), bi = hdr.findIndex(x => x.startsWith('bawaan'));
+    rows.slice(h + 1).forEach(r => { const k = String(r?.[0] ?? '').trim(); if (k){ map[k] = r[vi]; if (bi >= 0) base[k] = r[bi]; } }); }
+  else rows.forEach(r => { const k = String(r?.[0] ?? '').trim(); if (k === 'model') map._model = r[1]; else if (k.startsWith('asumsi_')) map[k.slice(7)] = r[1]; });
+  if (map._model == null) return null;
+  const want = String(map._model).trim(), m = MM[want] || MODELS.find(x => x.l.toLowerCase() === want.toLowerCase());
+  if (!m) throw new Error(`kode model "${want}" tidak dikenal (lihat lembar Daftar kode)`);
+  W.sec = m.sec; W.model = m.id; W.p = {};
+  if (m.sec === 'horti'){ const cd = m.P(W.crop).find(d => d.k === 'crop'), c = map.crop != null ? optOf(cd, map.crop) : null;
+    W.crop = W.p.crop = c || (HCM[W.crop]?.[m.sys] ? W.crop : HC.find(x => x[m.sys]).id); }
+  // model atau komoditas diganti di file → angka lain milik model lama, jadi pakai bawaan model baru
+  const swapped = (base._model != null && String(base._model).trim() !== '' && String(base._model).trim() !== m.id) || (m.sec === 'horti' && base.crop != null && String(base.crop).trim() !== W.p.crop);
+  const {defs, meta} = params(), bad = []; let changed = 0;
+  defs.forEach(d => { if (swapped || d.k === 'crop' || !(d.k in map)) return; const raw = map[d.k]; if (raw == null || String(raw).trim() === '') return;
+    if (d.opt){ const o = optOf(d, raw); if (!o) return bad.push(d.l); if (o !== String(meta[d.k].def)){ W.p[d.k] = o; changed++; } return; }
+    const n = num(raw); if (!isFinite(n) || n < (d.min ?? 0)) return bad.push(d.l);
+    if (Math.abs(n - meta[d.k].def) > 1e-9 * Math.max(1, Math.abs(meta[d.k].def))){ W.p[d.k] = n; changed++; } });
+  if ('_pajak' in map && String(map._pajak ?? '').trim() !== ''){ const t = String(map._pajak).trim().toLowerCase(); CFG.rinTax = !(t === '0' || t === 'tidak' || t === 'false' || map._pajak === false); }
+  if ('_diskonto' in map && String(map._diskonto ?? '').trim() !== ''){ const n = num(map._diskonto); if (isFinite(n) && n >= 0 && n <= 100) CFG.rinRate = n; else bad.push('Tingkat diskonto'); }
+  if ('_lahan' in map){ const n = num(map._lahan); W.landHave = isFinite(n) && n > 0 ? n : null; }
+  if ('_nama' in map) W.name = String(map._nama ?? '').trim();
+  A.saveCfg();
+  return {m, changed, bad, swapped};
+}
+/** Gabungkan lembar Skenario ke daftar perbandingan. */
+function mergeSaved(rows){
+  const h = rows.findIndex(r => String(r?.[0] ?? '').trim().toLowerCase() === 'id'); if (h < 0) return 0;
+  const hdr = rows[h].map(x => String(x ?? '').trim().toLowerCase()), di = hdr.indexOf('data'), ni = hdr.indexOf('nama'); if (di < 0) return 0;
+  const l = LS.get('rintis_saved', []); let n = 0;
+  rows.slice(h + 1).forEach(r => { let x; try { x = JSON.parse(r?.[di] || ''); } catch (e){ return; }
+    const m = MM[x?.model]; if (!m || !x.k || typeof x.k !== 'object') return;
+    const keys = new Set(m.P(x.p?.crop || x.crop).map(d => d.k)), p = {};
+    Object.entries(x.p || {}).forEach(([k, v]) => { if (keys.has(k) && (typeof v === 'number' || typeof v === 'string') && String(v).length < 40) p[k] = v; });
+    const k = {}; ['cap', 'peak', 'net', 'pay', 'irr', 'fit'].forEach(f => { k[f] = typeof x.k[f] === 'number' && isFinite(x.k[f]) ? x.k[f] : null; });
+    const y = {id: String(x.id || Date.now().toString(36)).slice(0, 20), name: String((ni >= 0 && r[ni]) || x.name || m.l).slice(0, 120), sec: m.sec, model: m.id, p, crop: HCM[p.crop] ? p.crop : undefined, t: +x.t || Date.now(), k};
+    const i = l.findIndex(z => z.id === y.id); if (i >= 0) l[i] = y; else l.unshift(y); n++; });
+  LS.set('rintis_saved', l.slice(0, 30)); return n;
+}
+async function importFile(f){
+  if (!f) return; const X_ = XL(); if (!X_) return status('Modul Excel belum dimuat; muat ulang halaman.', true);
+  try {
+    status('Membaca ' + f.name + '…');
+    let tab = null, ns = 0;
+    if (/\.(csv|tsv|txt)$/i.test(f.name)) tab = X_.readCsv(await f.text());
+    else { if (!/\.(xlsx|xlsm)$/i.test(f.name)) throw new Error('pakai file .xlsx (Excel/Google Sheets/LibreOffice) atau .csv');
+      const wb = await X_.read(f), an = wb.names.find(n => /asumsi/i.test(n)) || wb.names[0], sk = wb.names.find(n => /skenario/i.test(n));
+      tab = wb.sheets[an]; if (sk) ns = mergeSaved(wb.sheets[sk]); }
+    const res = tab ? applyRows(tab) : null;
+    if (!res && !ns) throw new Error('lembar "Asumsi" dengan kolom Kunci & Nilai tidak ditemukan. Unduh Excel dari REJEKI dulu sebagai templat.');
+    reRender(); $('#p-rin').scrollTop = 0;
+    status((res ? `Excel dimuat: ${res.m.l}` + (res.swapped ? ' (model/komoditas diganti: asumsi memakai bawaan model baru, unduh lagi untuk mengisinya)' : `, ${res.changed} asumsi diubah dari bawaan`) + (res.bad.length ? `; diabaikan karena tidak valid: ${res.bad.join(', ')}` : '') : 'Excel dimuat') + (ns ? `; ${ns} skenario masuk tabel perbandingan` : '') + '.', !!res?.bad.length);
+  } catch (e){ status('Gagal membaca file: ' + e.message, true); }
+}
+const fileIn = Object.assign(document.createElement('input'), {type: 'file', accept: '.xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv', hidden: true});
+fileIn.addEventListener('change', () => { importFile(fileIn.files[0]); fileIn.value = ''; });
+document.body.appendChild(fileIn);
+$('#p-rin')?.addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+$('#p-rin')?.addEventListener('drop', e => { const f = e.dataTransfer?.files?.[0]; if (f && /\.(xlsx|xlsm|csv)$/i.test(f.name)){ e.preventDefault(); importFile(f); } });
 
 /* ---------- interaksi ---------- */
 const reRender = () => { saveW(); render(); };
@@ -561,10 +737,8 @@ document.addEventListener('click', e => {
       k: {cap: L0.sim.capTot, peak: -L0.sim.minC, net: L0.sim.steady.net, pay: L0.sim.pay, irr: L0.sim.irr, fit: L0.fitScore}}); LS.set('rintis_saved', l.slice(0, 30)); status('Skenario disimpan.'); render(); }
   else if (d.ropen){ const x = LS.get('rintis_saved', []).find(y => y.id === d.ropen); if (x){ W.sec = x.sec; W.model = x.model; W.p = {...x.p}; W.name = x.name; reRender(); $('#p-rin').scrollTop = 0; } }
   else if (d.rdel){ LS.set('rintis_saved', LS.get('rintis_saved', []).filter(y => y.id !== d.rdel)); render(); }
-  else if (d.ract === 'csv'){ const L0 = W._last; if (!L0) return; const sim = L0.sim, rows = [['bulan', 'penerimaan', 'biaya_variabel', 'biaya_tetap', 'arus_kas', 'kumulatif']];
-    for (let i = 0; i < H; i++) rows.push([i, Math.round(sim.rev[i]), Math.round(sim.varc[i]), Math.round(sim.fix[i]), Math.round(sim.cf[i]), Math.round(sim.cumA[i])]);
-    const head = [['model', MM[W.model].l], ...Object.entries(L0.p).map(([k, v]) => ['asumsi_' + k, v]), []];
-    const b = new Blob([[...head, ...rows].map(r => r.join(',')).join('\n')], {type: 'text/csv'}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'rintis-' + W.model + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  else if (d.ract === 'xlsx') exportXlsx().catch(err => status('Gagal membuat Excel: ' + err.message, true));
+  else if (d.ract === 'xlsxin') fileIn.click();
   else if (d.ract === 'print'){ const w = window.open('', '_blank'); if (!w) return status('Izinkan pop-up untuk mencetak.', true);
     w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rintis — ${esc(MM[W.model].l)}</title><link rel="stylesheet" href="${new URL('css/rejeki.css', location.href)}"><style>body{overflow:auto;padding:24px;max-width:960px;margin:auto}.bar,.rsec,.rmodels button[aria-pressed=false],[data-ract],[data-rdel]{display:none!important}details{display:block}</style></head><body><p class="note">REJEKI · Worksheet Rintis · ${new Date().toLocaleString('id-ID')}</p>${$('#rinout').innerHTML}</body></html>`);
     w.document.close(); w.onload = () => { w.document.querySelectorAll('details').forEach(x => x.open = true); w.print(); }; }
