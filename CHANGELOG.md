@@ -1,5 +1,16 @@
 # Catatan perubahan
 
+## 15-12-2026 — v3.5.1 Deteksi lebih luas: kandang, closed house, konsumen institusi
+- **Kandang & closed house kini terdeteksi sebagai produsen/pesaing**: "Kandang Close House H. Darto", "Closed House …", "Kandang CH 2", "Kandang Wedus/Kebo", peternakan bebek/entok/kalkun/pitik. Sebelumnya nama tanpa kata "ayam" lolos dan bahkan tidak ikut terunduh dari Overture/OSM.
+- "Kandang X" tanpa jenis ternak dihitung hanya bila kategori sumbernya peternakan; kandang burung/kucing/kelinci/kuda, ayam hias/aduan, klub motor & nama kampung (Kp. Kandang, Kedungkandang, Kandangan) tidak lagi salah terbaca.
+- Baru: jenis **Kontraktor & peralatan kandang** (pemasok input) dan **Peternakan/kandang (jenis belum jelas)**. Penjual alat closed house tidak lagi dihitung sebagai pesaing.
+- **Perbaikan besar**: SPPG, katering, pesantren, RS, militer, hotel, serta PKS, gudang Bulog, RPH, TPI, koperasi dari Overture dulu terunduh tetapi dibuang; kini masuk lensa Konsumen & Offtaker.
+- Kata kunci lebih luas untuk pengguna akhir (warkop, angkringan, bakmi, soto, bebek goreng, pempek, seblak, donat, sop kambing…) dan pedagang (toserba, pembibitan, pemancingan/empang).
+- Pindai tema lebih dalam menambah kueri "kandang ayam", "closed house", "kandang ayam petelur", "kandang sapi/kambing", "kolam ikan".
+- Skor *Buka usaha* kini menghitung produsen sejenis sebagai tekanan pesaing.
+- Perbaikan salah klasifikasi lama: "pendidikan"/"kebaikan" terbaca ikan, "Bank Mandiri" membuang semua nama ber-"Mandiri", "veteran" terbaca dokter hewan, "Duren Sawit"/partai PKS terbaca pabrik sawit.
+- Data Overture & OSM dibangun ulang otomatis dengan saringan baru. Metode: `docs/METODE.md` §8.
+
 ## 13-12-2026 — v3.5 Rintis: studi kelayakan & Excel hidup
 - **Excel kini model hidup**: sel kuning diisi manual, sel putih adalah rumus Excel yang langsung menghitung ulang (Excel, Google Sheets, LibreOffice). Lembar dikunci tanpa kata sandi agar rumus aman; isian diberi validasi angka/daftar. 15 lembar: Petunjuk, Keputusan, Asumsi, Perhitungan (dengan kolom "Cara hitung"), Investasi, Jadwal Siklus, Arus Kas 60 bulan, Laba Rugi, Pembiayaan, Sensitivitas, Teknis, Lokasi & Pasar, Perizinan & Risiko, Skenario, Sumber & Metode.
 - **Angka aplikasi = angka Excel**: tiap model ditulis sekali sebagai rumus lalu dipakai aplikasi dan diterjemahkan ke Excel; diuji 11 model (±19 ribu rumus) cocok dengan perhitungan ulang LibreOffice.

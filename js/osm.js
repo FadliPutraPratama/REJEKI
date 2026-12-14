@@ -36,7 +36,7 @@ window.REJEKI_OSM = (() => {
   }
 
   const SHOP_M = /^(wholesale|supermarket|seafood|greengrocer|butcher|farm|agrarian)$/;
-  const NAME_M = /^(pasar|pusat grosir|tpi |tempat pelelangan)/i;
+  const NAME_M = /^(pasar|peken|pusat grosir|tpi |tempat pelelangan)/i;
   const NAME_O = /(PKS|pabrik|mill|penggilingan|gudang|bulog|koperasi|KUD|cold storage|pelelangan|tapioka|crumb|pengepul|distributor|pelabuhan|dermaga|RPH|rumah potong)/i;
   const NAME_C = /(SPPG|dapur (MBG|gizi|sehat)|makan bergizi|pemenuhan gizi|katering|catering|jasa boga|pesantren|ponpes|asrama|yonif|kodim|batalyon|brimob)/i;
   const TQ = () => window.REJEKI_TEMA && window.REJEKI_TEMA.QUICK;

@@ -1,7 +1,7 @@
 /* REJEKI — modul data (komoditas, jenis tempat, wilayah, konsumsi) */
 window.PPDATA = (() => {
 const COMM = [
-  {id:'ikan',   l:'Ikan & hasil laut', re:/ikan|seafood|fish|udang|kepiting|cumi|kerang|\btpi\b|pelelangan|patin|nila|lele|bandeng|jelawat|haruan|toman|baung|teri|asin|frozen ?fish/i},
+  {id:'ikan',   l:'Ikan & hasil laut', re:/\bikan|perikanan|seafood|fish|udang|kepiting|cumi|kerang|\btpi\b|pelelangan|patin|nila|lele|bandeng|jelawat|haruan|toman|baung|teri|asin|frozen ?fish/i},
   {id:'sayur',  l:'Sayuran',           re:/sayur|vegetable|greengrocer|kangkung|bayam|kubis|\bkol\b|wortel|kentang|tomat|hidropon|terong|buncis|kacang panjang|selada/i},
   {id:'buah',   l:'Buah',              re:/buah|fruit|durian|pisang|jeruk|mangga|semangka|rambutan|salak|apel|nanas|cempedak|langsat|naga|melon|alpukat/i},
   {id:'beras',  l:'Beras & palawija',  re:/beras|padi|gabah|\brice\b|penggilingan|jagung|kedelai|kacang tanah|kacang hijau|tepung/i},
@@ -39,11 +39,11 @@ const OFF_TYPES = [
   {id:'karet',l:'Pabrik / pengolah karet',re:/karet|rubber|crumb/i, c:['karet']},
   {id:'padi',l:'Penggilingan padi / Bulog',re:/penggilingan|rice ?mill|\brmu\b|huller|bulog|gabah/i, c:['beras']},
   {id:'tapioka',l:'Pabrik tapioka / singkong',re:/tapioka|tapioca|singkong|cassava|mocaf/i, c:['singkong']},
-  {id:'ikan',l:'TPI / cold storage / perikanan',re:/cold storage|pelelangan|\btpi\b|fish|ikan|perikanan|seafood|\bppi\b|\bpps\b|\bppn\b/i, c:['ikan']},
+  {id:'ikan',l:'TPI / cold storage / perikanan',re:/cold storage|pelelangan|\btpi\b|\bfish\b|fishery|\bikan\b|perikanan|seafood|\bppi\b|\bpps\b|\bppn\b/i, c:['ikan']},
   {id:'kelapa',l:'Pengolah kelapa / kopra',re:/kopra|kelapa|coconut|\bvco\b/i, c:['kelapa']},
   {id:'kayu',l:'Sawmill / pengolah kayu',re:/sawmill|\bkayu\b|wood|timber|plywood|veneer|moulding|panglong/i, c:['hutan']},
   {id:'rph',l:'Rumah potong hewan',re:/\brph\b|rumah potong|slaughter|abattoir|potong ayam/i, c:['daging','unggas']},
-  {id:'pakan',l:'Pabrik / agen pakan',re:/pakan|\bfeed\b|poultry shop/i, c:['unggas','ikan','daging']},
+  {id:'pakan',l:'Pabrik / agen pakan',re:/\bpakan\b|\bfeed\b|poultry shop/i, c:['unggas','ikan','daging']},
   {id:'es',l:'Pabrik es (pendukung perikanan)',re:/es batu|es kristal|pabrik es|\bice\b/i, c:['ikan']},
   {id:'pangan',l:'Industri pangan olahan',re:/\btahu\b|tempe|roti|bakery|kerupuk|frozen|makanan|\bfood\b|minuman|snack|keripik|bakso|\bmie\b|risol|kue|catering|katering/i, c:['beras','unggas','ikan','daging','olahan','sayur']},
   {id:'saprotan',l:'Toko saprotan / pupuk',re:/pupuk|\btani\b|saprotan|agro|pestisida|benih|bibit|\bnasa\b/i, c:['saprotan']},

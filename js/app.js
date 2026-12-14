@@ -175,7 +175,8 @@ function qMain(lat,lng,km){const a=around(lat,lng,km);return `[out:json][timeout
  nwr${a}["amenity"="ferry_terminal"];
  nwr${a}["name"~"(PKS|pabrik|mill|penggilingan|gudang|bulog|koperasi|KUD|cold storage|pelelangan|tapioka|crumb|pengepul|distributor|pelabuhan|dermaga|RPH|rumah potong)",i];
  nwr${a}["shop"~"^(butcher|seafood|greengrocer|coffee|frozen_food|agrarian|farm)$"]["name"];
- nwr${a}["name"~"(telur|telor|ayam potong|agen|grosir|bakul|supplier|poultry|pakan|bibit|benih|peternakan|kolam|pemancingan|sayur|buah|roastery|kopi bubuk|beras|sembako|frozen|daging|ikan)",i];
+ nwr${a}["name"~"(telur|telor|ayam potong|agen|grosir|bakul|supplier|poultry|pakan|bibit|benih|peternakan|kolam|pemancingan|sayur|buah|roastery|kopi bubuk|beras|sembako|frozen|daging|ikan|kandang|closed? ?house|close house|bebek|puyuh|kambing|sapi)",i];
+ nwr${a}["landuse"~"^(animal_keeping|farmyard|aquaculture)$"]["name"];
 );
 out center tags 4000;`}
 /* Lensa konsumen: hitungan sinyal permintaan + daftar pembeli akhir besar (satu kueri, beberapa keluaran) */
@@ -213,7 +214,7 @@ function consType(t,name){
   if(/^(restaurant|cafe|fast_food)$/.test(t.amenity||'')) return 'resto';
   return null;
 }
-const isMarketTag=(t,n)=>t.amenity==='marketplace'||/^(wholesale|supermarket|seafood|greengrocer|butcher|farm|agrarian)$/.test(t.shop||'')||/^(pasar|pusat grosir|tpi |tempat pelelangan)/i.test(n);
+const isMarketTag=(t,n)=>t.amenity==='marketplace'||/^(wholesale|supermarket|seafood|greengrocer|butcher|farm|agrarian)$/.test(t.shop||'')||/^(pasar|peken|pusat grosir|tpi |tempat pelelangan)/i.test(n);
 function marketType(t,name){
   const n=(name||'').toLowerCase();
   if(/pasar induk/.test(n)) return 'induk';
@@ -231,6 +232,13 @@ const SUPPLY_OT=new Set(['saprotan','peternakan','pakan']);
 function offRole(o){const r=OT[o.ot]?.role;if(r==='sup'||SUPPLY_OT.has(o.ot))return o.ot==='peternakan'?'prod':'sup';if(r==='prod')return 'prod';if(/^(logistik|pelabuhan)$/.test(o.ot))return 'log';return 'buy'}
 const SPECIFIC_OT=new Set(['pks','karet','padi','tapioka','ikan','kelapa','kayu','rph','es','pakan']);
 const GENERIC_OT=new Set(['industri','gudang','logistik']);
+/* Kategori Overture/Google → jenis konsumen institusi (lihat routeOther di scan) */
+const OVT_CT={caterer:'katering',catering_service:'katering',catering:'katering',hospital:'rs',childrens_hospital:'rs',hotel:'hotel',resort:'hotel',motel:'hotel',lodging:'hotel',religious_school:'pesantren',boarding_school:'pesantren',military_site:'militer',military_base:'militer',food_court:'foodcourt',cafeteria:'foodcourt'};
+const RS_N=/rumah sakit|\brsu?d?\b|\brsia?\b|\brsu[a-z]*\b|\brskia\b|hospital/i;
+const OTHER_EX=/dinas|\bbadan\b|balai|lembaga|yayasan|pendidikan|fraksi|\bdp[dwrc]\b|dprd|partai|universitas|fakultas|kolam renang|swimming|simpan pinjam|\bksp|\bbmt\b|kredit|plaza|\bitc\b|lapangan|parkir|villa|volley|\bkp\b|kampung|perumnas|supermarket|angkringan|burung|aquarium|akuarium|\bkoi\b|cupang|guppy/i;
+const PROC_N=/pabrik|gudang|pengepul|\bagen\b|grosir|supplier|distributor|pengolah|industri|\bpt\b|\bcv\b|\bud\b|cold storage|pelelangan|\btpi\b|\bppi\b|kopra|crumb|remah|sawmill|bulog|\bpabrik\b/i;
+const PKS_N=/\bpt\b|mill|pabrik|kelapa sawit|palm oil|\bpks\b.*sawit|sawit.*\bpks\b/i;
+const HOTEL_N=/\bhotel\b|resort|\binn\b|penginapan|losmen|wisma|guest ?house|cottage|motel/i;
 const JUNK=/bengkel|pulsa|\bcell(ular)?\b|phone|ponsel|interior|furnitur|mebel|salon|laundry|gun ?shop|senjata|\bbank\b|leasing|finance|adira|showroom|dealer|percetakan|printing|sablon|konveksi|\bpool\b|travel|rental|apotek|optik|elektronik|komputer|aluminium|\bkaca\b|bangunan|baja ringan|las\b|variasi|ban\b|oli\b|spare ?part|parfum|kosmetik|fashion|butik|hijab|sepatu|tas\b|jam\b|emas|perhiasan|studio|foto|event|wedding|dekorasi|meubel|springbed|asuransi|notaris|kantor|sekolah|masjid|gereja/i;
 
 /* ---------- Mapbox ---------- */
@@ -384,8 +392,23 @@ async function scan(){
     const addO=o=>{const dup=offs.find(x=>norm(x.name)===norm(o.name)&&hav(x.lat,x.lng,o.lat,o.lng)<0.35);if(dup){['phone','hours','web','addr'].forEach(k=>{if(o[k]&&!dup[k])dup[k]=o[k]});dup.srcs=[...new Set([...(dup.srcs||[dup.src]),o.src])];return}offs.push(o)};
     /* toko & usaha tematik: klasifikasi model (offtaker / input / produsen → Offtaker; pengguna akhir → Konsumen) */
     const routeModel=(base,name,hints)=>{const m=TEMA.classify(name,hints);if(!m)return false;if(m.role==='end')addC({...base,name,ct:m.id});else addO({...base,name,ot:m.id});return true};
-    const osmHints=t=>['shop:'+t.shop,'amenity:'+t.amenity,'landuse:'+t.landuse,'craft:'+t.craft];
-    const PASAR_N=/^(pasar|pusat grosir|tpi |tempat pelelangan)/i;
+    const osmHints=t=>['shop:'+t.shop,'amenity:'+t.amenity,'landuse:'+t.landuse,'craft:'+t.craft,'building:'+t.building];
+    /* Cadangan untuk Overture & pindai dalam: konsumen institusi (SPPG, katering, pesantren, militer, RS, hotel) dan offtaker spesifik
+       (PKS, RPH, penggilingan, koperasi, cold storage…) yang tidak termasuk model toko tematik. */
+    const routeOther=(base,name,cats)=>{
+      let ct=consType({},name);
+      if(!ct) for(const c of cats){const k=OVT_CT[c];if(!k)continue;if(k==='rs'&&!RS_N.test(name))continue;if(k==='pesantren'&&!/pondok|pesantren|ponpes|boarding|tahfidz|asrama|santri/i.test(name))continue;if(k==='hotel'&&!HOTEL_N.test(name)&&c!=='resort')continue;ct=k;break}
+      if(!ct&&HOTEL_N.test(name)&&!cats.some(c=>/restaurant|cafe|school|education|hospital/.test(c||''))) ct='hotel';
+      if(!ct&&RS_N.test(name)&&!/apotek|apotik|klinik|praktek|gigi|\bnear\b/i.test(name)) ct='rs';
+      if(ct){addC({...base,name,ct});return true}
+      if(JUNK.test(name)||OTHER_EX.test(name)||cats.some(c=>/political|government|community_and_government|school|education|religious|party_and_event|credit_union|bank|financial|restaurant|diner|court|field|arts|real_estate|lodging|river|mountain|forest|lake|geographic|park/.test(c||''))) return false;
+      const ot=offType(name); if(!(SPECIFIC_OT.has(ot)||ot==='koperasi'||ot==='pelabuhan')) return false;
+      if(/^(ikan|kelapa|kayu|karet)$/.test(ot)&&!PROC_N.test(name)) return false;
+      if(ot==='pks'&&!(PKS_N.test(name)&&!/\b(dp[dwc]|posko|bidang|kader|fraksi|partai)\b/i.test(name))) return false;
+      if(ot==='rph'&&!/rumah potong|abattoir|slaughter|potong hewan|\brphu\b|perusda|\brph (kota|kab|kabupaten|pemkot|pemkab|pemerintah)/i.test(name)) return false;
+      if(ot==='padi'&&!/gudang|penggilingan|\brmu\b|rice ?mill|huller|perum|perusahaan|kanwil|kantor|cabang|divre|subdivre/i.test(name)) return false;
+      addO({...base,name,ot}); return true};
+    const PASAR_N=/^(pasar|peken|pusat grosir|tpi |tempat pelelangan)/i;
     // OSM
     if(osm.value){const seen=new Set();for(const e of osm.value.elements||[]){
       const t=e.tags||{}, name=(t.name||t['name:id']||'').trim(), la=e.lat??e.center?.lat, lo=e.lon??e.center?.lon;
@@ -426,15 +449,16 @@ async function scan(){
     S.ovtSrc=ovt.value?ovt.value.release:'';
     if(ovt.value){for(const v of ovt.value.items){
       const base={id:v.id,lat:v.lat,lng:v.lng,src:'overture',phone:v.phone||'',tags:{},cat:v.cat};
-      if(/^(farmers_market|market|public_market|night_market)$/.test(v.cat)||/^pasar\b/i.test(v.name)){const type=v.cat==='night_market'?'malam':marketType({},v.name);addM({...base,name:v.name,type,kind:type==='modern'?'pedagang':'pasar'});continue}
+      if(/^(farmers_market|market|public_market|night_market)$/.test(v.cat)||/^(pasar|peken)\b/i.test(v.name)){const type=v.cat==='night_market'?'malam':marketType({},v.name);addM({...base,name:v.name,type,kind:type==='modern'?'pedagang':'pasar'});continue}
       if(/college_university|b2b_mining|dormitory/.test(v.cat)||LAHAN.classifyDemo(v.name,[])){if(demoRoute(base,v.name,[v.cat])&&!/pabrik|pks|mill/i.test(v.name))continue}
       if(routeModel(base,v.name,[v.cat])) continue;
-      if(/^(wholesale_grocer|wholesaler)$/.test(v.cat)||/^(grosir|pusat grosir)/i.test(v.name)) addM({...base,name:v.name,type:'grosir',kind:'pedagang'});
+      if(/^(wholesale_grocer|wholesaler)$/.test(v.cat)||/^(grosir|pusat grosir)/i.test(v.name)){addM({...base,name:v.name,type:'grosir',kind:'pedagang'});continue}
+      routeOther(base,v.name,[v.cat]);
     }}
     // hasil "Pindai tema lebih dalam" (Mapbox teks & Google)
     for(const h of S.textHits){const base={id:h.id,lat:h.lat,lng:h.lng,src:h.src,phone:h.phone||'',addr:h.addr||'',hours:h.hours||'',tags:{},g:h.g};
-      if(/^pasar\b/i.test(h.name)){const type=marketType({},h.name);addM({...base,name:h.name,type,kind:'pasar'});continue}
-      routeModel(base,h.name,h.hints||[]);}
+      if(/^(pasar|peken)\b/i.test(h.name)){const type=marketType({},h.name);addM({...base,name:h.name,type,kind:'pasar'});continue}
+      if(!routeModel(base,h.name,h.hints||[])) routeOther(base,h.name,h.hints||[]);}
     // data awal & Google
     for(const s of [...SEED,...S.gplaces]) addM({...s,kind:s.kind||(s.type==='modern'||s.type==='grosir'?'pedagang':'pasar'),tags:s.tags||{}});
     // filter area, jarak, komoditas
@@ -1090,7 +1114,7 @@ function renderDemo(){
 function themeRole(kind,p,th){
   if(kind==='o'){
     const m=MM[p.ot]; if(m){const tw=m.t[th.id];return tw?{role:m.role,w:m.w*tw}:null}
-    if(p.ot==='peternakan'){const n=(p.name||'').toLowerCase();const hit={petelur:/telur|petelur|layer|puyuh/,broiler:/ayam|unggas|broiler/,ikan:/ikan|lele|nila|patin|kolam|tambak|gurame/,sapi:/sapi|kambing|domba/,kopi:/kopi/,sayur:/sayur|hidropon/,buah:/buah|durian|jeruk/}[th.id];return hit&&hit.test(n)?{role:'prod',w:1}:null}
+    if(p.ot==='peternakan'){const n=(p.name||'').toLowerCase();const hit={petelur:/telur|petelur|layer|puyuh/,broiler:/ayam|unggas|broiler|bebek|itik|pitik|clos(e|ed)? ?house/,ikan:/ikan|lele|nila|patin|kolam|tambak|gurame/,sapi:/sapi|kambing|domba/,kopi:/kopi/,sayur:/sayur|hidropon/,buah:/buah|durian|jeruk/}[th.id];return hit&&hit.test(n)?{role:'prod',w:1}:null}
     const L=LEGACY.o[p.ot]; if(L&&L[1][th.id]) return {role:L[0],w:L[2]*L[1][th.id]}; return null;
   }
   if(kind==='n'){
@@ -1269,7 +1293,7 @@ function runBiz(){
 function renderBuka(comm){
   const st=commStats()[comm]; const regSup=(S.region?.comm||[]).includes(comm); const relOff=S.offs.filter(o=>(OPP[comm]?.off||[]).includes(o.ot)).length;
   const sup=S.offs.filter(o=>SUPPLY_OT.has(o.ot)&&o.comm?.[comm]).length+(regSup?3:0);
-  const comp=S.markets.filter(m=>m.kind!=='pasar'&&m.comm[comm]>=2).length;
+  const comp=S.markets.filter(m=>m.kind!=='pasar'&&m.comm[comm]>=2).length+S.offs.filter(o=>offRole(o)==='prod'&&o.comm?.[comm]).length;
   const d=S.demand; const bigC=S.cons.filter(c=>(CT[c.ct].c||[]).includes(comm)).reduce((s,c)=>s+CT[c.ct].w,0);
   const popF=S.pop?sat(S.pop.total,300000)*40:0;
   const demand=st.det+st.est*.4+bigC*.6+popF/8+(d&&['sayur','ikan','daging','unggas','bumbu','beras','olahan'].includes(comm)?(d.food+d.school*.5)/10:0);

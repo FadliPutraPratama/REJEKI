@@ -37,7 +37,19 @@ NAME_RX = (r'telur|telor|ayam|unggas|broiler|petelur|puyuh|bebek|itik|karkas|\br
            r'universitas|institut|politeknik|sekolah tinggi|\bstie\b|\bstikes\b|\bstmik\b|akademi|\bkost?\b|kos-?kosan|asrama|rusunawa|'
            r'perumahan|\bperum\b|griya|residence|regency|\bcluster\b|townhouse|kompleks|komplek|\bestate\b|afdeling|\bafd\b|emplas|'
            r'\bmess\b|base ?camp|basecamp|\bcamp\b|plantation|perkebunan|tambang|mining|\bcoal\b|batu ?bara|nikel|bauksit|smelter|hauling|'
-           r'\bjetty\b|kawasan industri|industrial (estate|park)|pabrik|\bpks\b|palm oil')
+           r'\bjetty\b|kawasan industri|industrial (estate|park)|pabrik|\bpks\b|palm oil|'
+           # produsen/pesaing: kandang & closed house tanpa kata "ayam" (mis. "Kandang Close House H. Darto"), ternak lokal
+           r'\bkandang(ku|e|nya)?\b|clos(e|ed)? ?house|\bpitik\b|\bentok\b|entog|mentok|menthok|kalkun|\bkebo\b|wedus|wedhus|'
+           r'livestock|peternakan|inti plasma|plasma (ayam|broiler|unggas)|goat|pancingan|\bempang\b|'
+           # konsumen besar institusi (pesantren, RS, militer, hotel) — diklasifikasi di js/app.js (routeOther)
+           r'pesantren|ponpes|boarding school|tahfidz|rumah sakit|\brsu?d?\b|\brsia\b|\brskia\b|hospital|yonif|kodim|koramil|'
+           r'batalyon|brimob|lanud|lanal|\bhotel\b|resort|penginapan|losmen|\binn\b|motel|cottage|guest ?house|'
+           # pengguna akhir kuliner tematik (pemakai telur, ayam, daging, ikan, kopi)
+           r'warkop|angkringan|bakmi|seblak|cilok|batagor|siomay|gorengan|lumpia|donat|donut|bolu|brownies|pastry|bakeri|\bcake|'
+           r'rawon|tongseng|\bgule\b|gulai|\biga\b|konro|\bcoto\b|rendang|nasi padang|masakan padang|minang|steak|\bbubur\b|nasi kuning|nasi uduk|kantin|'
+           r'pujasera|food ?court|lesehan|kedai kopi|ingkung|\bbebek\b|pempek|empek|'
+           # pedagang & pemasok
+           r'stockist|nursery|pembibitan|\bpeken\b|toserba|swalayan')
 
 # Kategori Overture (taxonomy.primary) yang disimpan walau namanya tidak cocok leksikon
 CAT_WL = ['grocery_store', 'organic_grocery_store', 'food_and_beverage_store', 'specialty_foods_store', 'produce_store',
@@ -47,7 +59,12 @@ CAT_WL = ['grocery_store', 'organic_grocery_store', 'food_and_beverage_store', '
           'night_market', 'market', 'public_market', 'bakery', 'chicken_restaurant', 'seafood_restaurant',
           'coffee_roastery', 'coffee_shop', 'livestock_breeder', 'livestock_feed_and_supply_store', 'feed_store',
           'farm_equipment_and_supply', 'farming_equipment_store', 'catering_service', 'caterer',
-          'college_university', 'b2b_mining', 'dormitory', 'industrial_estate']
+          'college_university', 'b2b_mining', 'dormitory', 'industrial_estate',
+          # tambahan Des 2026: peternakan, pedagang & pemasok spesifik, konsumen institusi
+          'dairy_farm', 'livestock_dealer', 'produce_wholesaler', 'seafood_market', 'rice_store', 'frozen_foods_store',
+          'nursery_and_gardening_store', 'agricultural_seed_store', 'hydroponic_gardening_store',
+          'b2b_food_products', 'food_service', 'military_site', 'military_base', 'food_court', 'cafeteria',
+          'resort']
 
 STAC = 'https://stac.overturemaps.org/catalog.json'
 

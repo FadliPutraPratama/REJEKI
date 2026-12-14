@@ -101,5 +101,19 @@ Worksheet perencanaan untuk 13 model: broiler closed/open house, petelur closed/
 - **Serapan pasar**: produksi tahunan dibandingkan kebutuhan rumah tangga (Susenas 2024) di jangkauan pindai.
 - **Sinkron takeover**: bila ada lahan takeover yang sudah dianalisis, profil lahan, risiko, dan luasnya dipakai otomatis.
 
-## 8. Batasan
-Resolusi 1 km cocok untuk penyaringan awal. Syarat tumbuh disederhanakan; tidak menggantikan uji tanah, survei hidrologi, atau status lahan (kawasan hutan, HGU, izin). Perkiraan pekerja adalah rasio rata-rata, bukan data perusahaan.
+## 8. Deteksi titik (pasar, offtaker, konsumen, pesaing)
+Sumber: OSM (Geofabrik), Overture Maps Places, Mapbox, dan—bila ada kunci—Google Places lewat *Pindai tema lebih dalam*. Tiap titik diklasifikasikan dari **nama + kategori sumber** (`js/tema.js` → `classify()`), urutannya:
+1. Nama tempat dibuang dari teks (Kp. Kandang, Kedung Kandang, Jl. Kandang Roda…) agar tidak terbaca sebagai usaha.
+2. Pengecualian (bank, bengkel, sekolah, ikan hias, dll.).
+3. Pola kuat: inti/plasma, RPA, pakan, poultry shop, **kontraktor & peralatan kandang**, benih ikan, toko tani, peternakan, kolam, kebun.
+4. Pola dagang, hidangan (pengguna akhir), dan komoditas saja.
+5. Petunjuk kategori sumber (mis. `poultry_farm`, `dairy_farm`, `livestock_breeder`).
+
+**Peternakan/pesaing**: tempat produksi (*kandang, peternakan, ternak, farm, budidaya, plasma*) + jenis ternak (*ayam, broiler, petelur, bebek, entok, pitik, puyuh, sapi, kambing, wedus, kebo*…), atau **closed house** / *kandang CH/tertutup/panggung* (dibaca peternakan unggas). "Kandang X" tanpa jenis ternak hanya dihitung bila kategori sumbernya peternakan/farm, karena nama "kandang" juga dipakai klub motor, komunitas, kafe, dan peliharaan. Kandang burung, kucing, kelinci, kuda, ayam hias/aduan (bangkok, pelung, serama, jago) tidak dihitung sebagai pesaing pangan. Penjual peralatan/kontraktor kandang masuk **pemasok input**, bukan pesaing; *pupuk kandang* masuk toko tani.
+
+**Konsumen institusi** dari Overture (SPPG, katering, pesantren, RS, militer, hotel) dan **offtaker spesifik** (PKS, Bulog/penggilingan, RPH, TPI/cold storage, koperasi, pabrik es/tapioka/karet) dikenali lewat jalur cadangan `routeOther()` di `js/app.js`, dengan saringan nama & kategori (mis. "PKS" partai, "RPH" Perhutani, koperasi simpan pinjam, "Duren Sawit" tidak dihitung).
+
+Audit Des 2026 pada 1,39 juta tempat Overture di Jawa & Kalimantan: data tersimpan naik dari ±250 ribu menjadi ±316 ribu tempat; ±42 ribu konsumen institusi (sebelumnya terbuang), pemasok input +73%, produsen/pesaing +20%, dan tempat yang diunduh tetapi tidak terpakai turun dari ±58 ribu menjadi ±53 ribu.
+
+## 9. Batasan
+Resolusi 1 km cocok untuk penyaringan awal. Syarat tumbuh disederhanakan; tidak menggantikan uji tanah, survei hidrologi, atau status lahan (kawasan hutan, HGU, izin). Perkiraan pekerja adalah rasio rata-rata, bukan data perusahaan. Peternakan sering tidak tercatat di OSM/Overture: untuk memetakan kandang/closed house secara lengkap pakai *Pindai tema lebih dalam* dengan kunci Google Places.

@@ -20,7 +20,7 @@ SHOP = {'wholesale', 'supermarket', 'seafood', 'greengrocer', 'butcher', 'farm',
         'general', 'kiosk', 'bakery', 'coffee', 'frozen_food', 'pastry', 'deli', 'dairy'}
 TOUR = {'hotel', 'guest_house', 'motel', 'hostel', 'resort'}
 PLACE = {'village', 'hamlet', 'suburb', 'neighbourhood', 'town', 'city'}
-NAME_RE = re.compile(r'^(pasar|pusat grosir|tpi |tempat pelelangan)|\b(pks|pabrik|mill|penggilingan|gudang|bulog|'
+NAME_RE = re.compile(r'^(pasar|peken|pusat grosir|tpi |tempat pelelangan)|\b(pks|pabrik|mill|penggilingan|gudang|bulog|'
                      r'koperasi|kud|kopdes|cold storage|pelelangan|tapioka|crumb|pengepul|distributor|pelabuhan|'
                      r'dermaga|rph|rumah potong|sppg|makan bergizi|pemenuhan gizi|katering|catering|jasa boga|'
                      r'pesantren|ponpes|asrama|yonif|kodim|batalyon|brimob)\b|dapur (mbg|gizi|sehat)', re.I)
@@ -36,7 +36,11 @@ THEME_RE = re.compile(r'telur|telor|ayam|unggas|broiler|puyuh|karkas|\brpa\b|dag
                       r'juice|rujak|rumah makan|warung makan|peternak|\bfarm\b|kebun|\btani\b|pupuk|saprotan|japfa|charoen|'
                       r'kelompok tani|gapoktan|universitas|institut|politeknik|sekolah tinggi|akademi|\bkost?\b|asrama|rusunawa|'
                       r'perumahan|\bperum\b|griya|residence|regency|\bestate\b|afdeling|emplas|\bmess\b|base ?camp|'
-                      r'tambang|mining|batu ?bara|\bcoal\b|nikel|bauksit|hauling|\bjetty\b|kawasan industri', re.I)
+                      r'tambang|mining|batu ?bara|\bcoal\b|nikel|bauksit|hauling|\bjetty\b|kawasan industri|'
+                      r'\bkandang(ku|e|nya)?\b|clos(e|ed)? ?house|\bbebek\b|\bitik\b|\bpitik\b|entok|mentok|kalkun|wedus|\bkebo\b|kerbau|'
+                      r'livestock|inti plasma|plasma (ayam|broiler|unggas)|goat|pancingan|\bempang\b|warkop|angkringan|bakmi|seblak|cilok|batagor|siomay|donat|bolu|rawon|'
+                      r'gulai|\bgule\b|tongseng|\biga\b|\bpeken\b|toserba|nursery|pembibitan|pempek|'
+                      r'rumah sakit|\brsu?d?\b|hospital|tahfidz|boarding school', re.I)
 
 
 def classify(t):
