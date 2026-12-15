@@ -9,6 +9,7 @@
 - Pindai tema lebih dalam menambah kueri "kandang ayam", "closed house", "kandang ayam petelur", "kandang sapi/kambing", "kolam ikan".
 - Skor *Buka usaha* kini menghitung produsen sejenis sebagai tekanan pesaing.
 - Perbaikan salah klasifikasi lama: "pendidikan"/"kebaikan" terbaca ikan, "Bank Mandiri" membuang semua nama ber-"Mandiri", "veteran" terbaca dokter hewan, "Duren Sawit"/partai PKS terbaca pabrik sawit.
+- Bangunan kandang yang dipetakan di OSM (mis. "Kandang", "Kandang H. Wardim" bertag bangunan peternakan) ikut terhitung; kandang babi tidak dihitung (di luar tema).
 - Data Overture & OSM dibangun ulang otomatis dengan saringan baru. Metode: `docs/METODE.md` §8.
 
 ## 13-12-2026 — v3.5 Rintis: studi kelayakan & Excel hidup

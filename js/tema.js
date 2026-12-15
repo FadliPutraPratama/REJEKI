@@ -146,10 +146,10 @@ function norm(s){return String(s||'').toLowerCase().replace(/[’'`]/g,'').repla
 const TOPO = /\b(kampung|kp|desa|ds|dusun|dsn|dukuh|kelurahan|kel|kecamatan|kec|jalan|jl|jln|gang|gg|perum|perumahan|pasar|lapangan|lap|sdn?|smpn?|sman?|mi|masjid|mesjid|musholl?a|lingkungan|lingk|cemoro|cemara|kedung|widoro|doro|puncak|bukit|gunung|pasir|ci|pos|rt|rw|blok)\s+kandang\b(\s+(roda|panjang|sapi|halang|haur|menjangan|kebo|lima|baru|lama|tengah|barat|timur|utara|selatan|kidul|lor|wetan|kulon))?/g;
 /* Hewan hobi/peliharaan & ayam hias/aduan: bukan pesaing peternakan pangan. */
 const PET = /\b(burung|merpati|kenari|lovebird|murai|kacer|perkutut|puter|cucak|jalak|beo|kakatua|parkit|kicau|manuk|bird|birdfarm|kucing|kitten|anjing|dog|kelinci|rabbit|hamster|marmut|reptil|reptile|ular|iguana|gecko|kura|sugar glider|musang|monyet|kuda|horse|jangkrik|cupang|koi|arwana|bekisar|sabung|rooster|gamefowl|serama|pelung|aduan)\b|ayam (hias|jago|cemani|brahma|birma|saigon|filipin|bangkok|kate)|pet ?(shop|care|store)|petshop|grooming/;
-const NOT_FARM = /garage|garasi|\bmotor\b|vespa|racing|\bmodif|otomotif|fakultas|jurusan|\bprodi\b|\bart\b|creative|kreatif|studio|gallery|galeri|\bclub\b|komunitas|basecamp|base camp|\bband\b/;
+const NOT_FARM = /garage|garasi|\bmotor\b|vespa|racing|\bmodif|otomotif|fakultas|jurusan|\bprodi\b|\bart\b|creative|kreatif|studio|gallery|galeri|\bclub\b|komunitas|basecamp|base camp|\bband\b|\bbabi\b|\bpig\b/;
 const PET_OK = /\b(puyuh|broiler|petelur|layer|poultry|pedaging|sapi|kambing|domba|pakan ternak|doc)\b|clos(e|ed)? ?house/;
 const FARM_STRONG = /\b(farm|peternakan|peternak|ternak|plasma|petelur|layer|broiler|pedaging|pullet|doc|sapi|kambing|domba|puyuh)\b|clos(e|ed)? ?house/;
-const FARM_HINT = /^(farm|poultry_farm|livestock_breeder|dairy_farm|agriculture|agricultural_service|urban_farm|ranch|landuse:(animal_keeping|farmyard|farmland)|building:(farm|farm_auxiliary|cowshed|stable|barn)|farm_land)$/;
+const FARM_HINT = /^(farm|poultry_farm|livestock_breeder|dairy_farm|agriculture|agricultural_service|urban_farm|ranch|landuse:(animal_keeping|farmyard|farmland)|amenity:animal_boarding|building:(farm|farm_auxiliary|cowshed|stable|barn|chicken[ _]coop|sty)|farm_land)$/;
 const REST_HINT = /restaurant|diner|^food|cafe|coffee|bakery|caterer|fast_food|amenity:(restaurant|cafe|fast_food)|meal_|^bar$/;
 
 /** Klasifikasikan satu tempat. hints: array kunci kategori (Overture primary, "shop:butcher", kategori Mapbox, tipe Google). */
